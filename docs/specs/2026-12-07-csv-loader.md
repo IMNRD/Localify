@@ -24,7 +24,7 @@
 ## Security & sensitivity flags
 | ID | Item | Surface | Why sensitive | Safe default | Human action required |
 |---|---|---|---|---|---|
-| SEC-1 | I1 | File upload (a CSV the user chooses is read in the main process) | Untrusted file contents come into the app and are shown on screen | The main process opens the dialog, and the renderer never sends a path. Only `.csv` files up to 10 MB, read as UTF-8 text and never run. Fields are cut to 200 characters, and at most 5000 rows per playlist and 200 playlists. Everything shown goes through `esc()`. | ⚠️ needs human review: confirm the 10 MB limit is fine |
+| SEC-1 | I1 | File upload (a CSV the user chooses is read in the main process) | Untrusted file contents come into the app and are shown on screen | The main process opens the dialog, and the renderer never sends a path. Only `.csv` files up to 10 MB, read as UTF-8 text and never run. Fields are cut to 200 characters (playlist names to 100), at most 200 playlists per file, and at most 200 missing songs listed per playlist. (A per-playlist row cap was dropped during the build because the 10 MB limit already bounds the work.) Everything shown goes through `esc()`. | ⚠️ needs human review: confirm the 10 MB limit is fine |
 
 ## Out of scope / deferred
 - Downloading missing songs (YouTube/yt-dlp), M3U export, per-row match review, and fuzzy or duration matching.
@@ -39,15 +39,15 @@
 ## Rubric
 | # | Item | Criterion | Check type | Check | Result |
 |---|---|---|---|---|---|
-| 1 | I1 | Parser handles quotes, embedded commas and newlines, `""`, BOM, `;` separator and CRLF | test | `test/csv.test.js › parse` | |
-| 2 | I1 | Matching ignores case, accents and feat/remaster suffixes, needs a shared artist, and skips unavailable tracks | test | `test/csv.test.js › match` | |
-| 3 | I1 | Rows group by `Playlist name` in order; the file name is used when the column is missing; missing required columns throw | test | `test/csv.test.js › grouping` | |
-| 4 | I1 | `npm test` runs the new test and passes | command | `npm test` → exit 0, prints `csv import tests passed` | |
-| 5 | I1 | Importing creates playlists with the matched songs in order and the summary lists songs not found | test | `test/smoke.js › CSV import creates playlists…` | |
-| 6 | I1 | Re-importing replaces the songs of the same playlist instead of creating a new one | test | `test/smoke.js › re-import updates…` | |
-| 7 | I1 | A non-CSV file or a cancelled dialog changes nothing; CSV text containing HTML shows as text | test | `test/smoke.js › bad CSV…` | |
-| 8 | I1 | No regressions in the existing smoke checks | command | smoke run → 0 failed | |
-| 9 | I1 | The section looks like the mockup | manual | 1. `npm start` 2. Open Settings 3. See "Import playlists" between Music and Video folders 4. Click "Import from CSV…" and pick a TuneMyMusic CSV → summary dialog | |
+| 1 | I1 | Parser handles quotes, embedded commas and newlines, `""`, BOM, `;` separator and CRLF | test | `test/csv.test.js › parse` | PASS |
+| 2 | I1 | Matching ignores case, accents and feat/remaster suffixes, needs a shared artist, and skips unavailable tracks | test | `test/csv.test.js › match` | PASS |
+| 3 | I1 | Rows group by `Playlist name` in order; the file name is used when the column is missing; missing required columns throw | test | `test/csv.test.js › grouping` | PASS |
+| 4 | I1 | `npm test` runs the new test and passes | command | `npm test` → exit 0, prints `csv import tests passed` | PASS |
+| 5 | I1 | Importing creates playlists with the matched songs in order and the summary lists songs not found | test | `test/smoke.js › CSV import creates playlists…` | PASS |
+| 6 | I1 | Re-importing replaces the songs of the same playlist instead of creating a new one | test | `test/smoke.js › re-import updates…` | PASS |
+| 7 | I1 | A non-CSV file or a cancelled dialog changes nothing; CSV text containing HTML shows as text | test | `test/smoke.js › bad CSV…` | PASS |
+| 8 | I1 | No regressions in the existing smoke checks | command | smoke run → 0 failed | PASS (68 passed, 0 failed) |
+| 9 | I1 | The section looks like the mockup | manual | 1. `npm start` 2. Open Settings 3. See "Import playlists" between Music and Video folders 4. Click "Import from CSV…" and pick a TuneMyMusic CSV → summary dialog | MANUAL (layout seen in smoke screenshot `13b-csv-import`; still to be checked on Windows) |
 
 ## Open risks
 - TuneMyMusic column names may vary between exports. Common aliases are accepted (`Track name`/`Title`, `Artist name(s)`/`Artist`).
