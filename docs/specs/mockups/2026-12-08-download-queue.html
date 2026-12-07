@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — download queue (I2)</title>
+<style>
+/* Tokens and component rules copied from src/renderer/styles.css */
+:root{--bg:#0b0b0c;--panel:#121214;--panel-2:#1a1a1d;--hover:#242428;--line:#2a2a2f;--text:#f4f4f5;--sub:#a1a1aa;--accent:#34e07a;--accent-ink:#04210f;--danger:#ff6b6b;--radius:10px;--radius-sm:6px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:24px;display:grid;grid-template-columns:420px 1fr;gap:24px;align-items:start}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.muted{color:var(--sub)}.small{font-size:12px}.grow{flex:1}
+.panel{background:var(--panel);border-radius:var(--radius)}
+.topbar{height:64px;display:flex;align-items:center;gap:8px;padding:0 24px;border-bottom:1px solid var(--line)}
+h1.page{font-size:32px;font-weight:800;margin:16px 0 8px}
+.primary{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:8px 16px;font-weight:700}
+.ghost{border:1px solid #4a4a54;border-radius:999px;padding:8px 16px;font-weight:700}
+.dlg{background:var(--panel-2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.dlg h2{font-size:22px;font-weight:800}
+.dactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fg{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--radius-sm)}
+.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc{font-size:12px}
+.t{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.a{font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* new: download queue */
+.dlpill{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel-2);font-weight:700;font-size:13px}
+.ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--accent) 60%,var(--line) 0);-webkit-mask:radial-gradient(circle 5px,transparent 98%,#000);mask:radial-gradient(circle 5px,transparent 98%,#000)}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.sum{display:flex;align-items:center;gap:16px;margin:8px 0 16px}
+.dq{display:grid;grid-template-columns:32px minmax(0,2fr) minmax(0,1fr) 220px;align-items:center;gap:16px;height:56px;padding:0 12px;border-radius:var(--radius-sm)}
+.dq:hover{background:var(--panel-2)}
+.dqh{height:36px;color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line);border-radius:0;margin-bottom:4px}
+.n{color:var(--sub);text-align:center}
+.st{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub)}.st .bar{flex:1}
+.ok{color:var(--accent)}.bad{color:var(--danger)}
+.link{font-weight:700;color:var(--text);text-decoration:underline;font-size:13px}
+/* mockup-only */
+.tag{display:inline-block;background:#ffd84d;color:#000;font-weight:800;font-size:11px;padding:2px 6px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.new{outline:2px dashed #ffd84d;outline-offset:4px;border-radius:6px}
+.cap{grid-column:1/-1;color:var(--sub)}
+.lbl{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+</style></head><body>
+<p class="cap">Mockup for I2. <b>A</b>: the import summary gains a download button. <b>B</b>: the new Downloads view with the per-song queue, opened from the progress pill in the top bar (dashed outlines = new). Placeholder data.</p>
+
+<div>
+  <p class="lbl">A · after Import from CSV</p>
+  <div class="dlg" role="dialog">
+    <h2>Playlists imported</h2>
+    <p class="muted">Created 2 playlists from <b>my_playlists.csv</b>. 31 songs not found in your library.</p>
+    <div>
+      <div class="fg"><span class="fn">Road Trip <span class="muted small">· new</span></span><span class="muted fc">1 of 20 songs</span></div>
+      <div class="fg"><span class="fn">Workout <span class="muted small">· new</span></span><span class="muted fc">0 of 12 songs</span></div>
+    </div>
+    <p class="muted small new">Missing songs can be found on YouTube Music and downloaded into <b>Music\Localify Downloads</b>. They are added to these playlists as each one finishes.<span class="tag">I2</span></p>
+    <div class="dactions"><span class="grow"></span><button class="ghost">Not now</button><button class="primary new">Download 31 songs</button></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="topbar"><span class="muted">‹ ›</span><span class="grow"></span>
+    <button class="dlpill new"><span class="ring"></span>Downloading 7 of 31<span class="tag">I2</span></button><span class="muted">⚙</span></div>
+  <div style="padding:8px 24px 32px">
+    <p class="lbl" style="margin-top:16px">B · Downloads view</p>
+    <h1 class="page">Downloads<span class="tag">I2</span></h1>
+    <div class="sum">
+      <div style="flex:1">
+        <div class="bar" style="height:6px"><i style="width:22%"></i></div>
+        <p class="muted small" style="margin-top:6px">6 done · 1 downloading · 23 waiting · 1 failed · about 6 min left</p>
+      </div>
+      <button class="ghost">Pause</button><button class="ghost">Cancel all</button>
+    </div>
+    <div class="dq dqh"><span class="n">#</span><span>Title</span><span>Playlist</span><span>Status</span></div>
+    <div class="dq"><span class="n">1</span><div><div class="t">Song Title A</div><div class="a">Artist One</div></div><span class="a">Road Trip</span><span class="st ok">✓ Added</span></div>
+    <div class="dq"><span class="n">2</span><div><div class="t">Song Title B</div><div class="a">Artist Two</div></div><span class="a">Road Trip</span><span class="st ok">✓ Added</span></div>
+    <div class="dq"><span class="n">3</span><div><div class="t">Song Title C</div><div class="a">Artist Three</div></div><span class="a">Road Trip</span><span class="st bad">No good match · <button class="link">Retry</button></span></div>
+    <div class="dq" style="background:var(--panel-2)"><span class="n" style="color:var(--accent)">7</span><div><div class="t" style="color:var(--accent)">Song Title G</div><div class="a">Artist Seven</div></div><span class="a">Road Trip</span><span class="st"><span class="bar"><i style="width:64%"></i></span>64%</span></div>
+    <div class="dq"><span class="n">8</span><div><div class="t">Song Title H</div><div class="a">Artist Eight</div></div><span class="a">Road Trip</span><span class="st">Converting…</span></div>
+    <div class="dq"><span class="n">9</span><div><div class="t">Song Title I</div><div class="a">Artist Nine</div></div><span class="a">Road Trip</span><span class="st">Waiting</span></div>
+    <div class="dq"><span class="n">10</span><div><div class="t">Song Title J</div><div class="a">Artist Ten</div></div><span class="a">Road Trip</span><span class="st">Waiting</span></div>
+  </div>
+</div>
+</body></html>
