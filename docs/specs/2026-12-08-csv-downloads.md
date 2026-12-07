@@ -37,13 +37,18 @@ Keeping the queue across restarts, choosing the format or folder, YouTube login 
 ## Rubric
 | # | Item | Criterion | Check type | Check | Result |
 |---|---|---|---|---|---|
-| 1 | I2 | Picking a result, safe file names, slot ordering | test | `test/downloader.test.js` (pure part) | |
-| 2 | I2 | The queue runs a fake yt-dlp plus real ffmpeg and produces a tagged M4A with cover art; "No good match" fails; cancel stops the work; a missing tool gives a clear error | test | `test/downloader.test.js` (queue part) | |
-| 3 | I2 | `npm test` passes | command | `npm test` → exit 0 | |
-| 4 | I2 | Summary → Download → the pill, top-edge bar, Home strip, Downloads queue rows and playlist placeholders show while running; finished songs land in the playlist at their CSV position | test | `test/smoke.js › downloads …` | |
-| 5 | I2 | No regressions | command | smoke → 0 failed | |
-| 6 | I2 | Real YouTube download works on Windows | manual | 1. Run `startup\1 - Install Localify.bat` (it fetches the tools) 2. `Start Localify.bat` 3. Import a CSV with songs you don't own → Download → watch the queue → songs play | |
-| 7 | I2 | get-tools verifies checksums | command | on Windows: run `node scripts\get-tools.js` → `tools\yt-dlp.exe` and `tools\ffmpeg.exe` exist | |
+| 1 | I2 | Picking a result, safe file names, slot ordering | test | `test/downloader.test.js` (pure part) |  PASS |
+| 2 | I2 | The queue runs a fake yt-dlp plus real ffmpeg and produces a tagged M4A with cover art; "No good match" fails; cancel stops the work; a missing tool gives a clear error | test | `test/downloader.test.js` (queue part) |  PASS |
+| 3 | I2 | `npm test` passes | command | `npm test` → exit 0 |  PASS |
+| 4 | I2 | Summary → Download → the pill, top-edge bar, Home strip, Downloads queue rows and playlist placeholders show while running; finished songs land in the playlist at their CSV position | test | `test/smoke.js › downloads …` |  PASS |
+| 5 | I2 | No regressions | command | smoke → 0 failed |  PASS (71 passed, 0 failed) |
+| 6 | I2 | Real YouTube download works on Windows | manual | 1. Run `startup\1 - Install Localify.bat` (it fetches the tools) 2. `Start Localify.bat` 3. Import a CSV with songs you don't own → Download → watch the queue → songs play |  MANUAL (YouTube unreachable from the sandbox) |
+| 7 | I2 | get-tools verifies checksums | command | on Windows: run `node scripts\get-tools.js` → `tools\yt-dlp.exe` and `tools\ffmpeg.exe` exist |  MANUAL (checksum path verified here for both files; unzip needs Windows tar) |
+
+## Build notes
+- The queue test caught two jobs for the same song picking the same file name at once. Fixed by reserving names inside the queue.
+- Downloading again skips songs already in the queue, including finished ones.
+- Smoke screenshots `13c-downloads-queue`, `13d-downloads-home` and `13e-downloads-playlist` match the mockups.
 
 ## Open risks
 - YouTube is not reachable from the build sandbox, so real search and download are untested until the Windows check (#6).
