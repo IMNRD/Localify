@@ -149,6 +149,7 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);flex:none}
 .fgl{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .fg{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer}
 .fg:hover{background:var(--hover)}.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc{font-size:12px}
+.csvmiss{display:block}.csvmiss ul{margin:6px 0 4px 18px;color:var(--sub);font-size:13px;user-select:text}
 .gear{margin-left:auto}
 .vcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
 .vcard{cursor:pointer;min-width:0}.vcard.gone{opacity:.45}

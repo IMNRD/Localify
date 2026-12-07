@@ -285,6 +285,9 @@
           ${S.folders.map((f) => `<div class="frow">${icon('folder', 20)}<span class="fpath">${esc(f)}</span><button class="ghost" data-act="removefolder" data-arg="${esc(f)}">Remove</button></div>`).join('') || '<p class="muted">No folders yet.</p>'}
           <div class="actions"><button class="primary" data-act="addfolder">Add music folder</button><button class="ghost" data-act="rescan">Rescan</button><button class="ghost" data-act="folderplaylists">Playlists from folders…</button></div>
           <p class="muted" id="scanTxt">${scanText()}</p></section>
+        <section><div class="sh"><h2>Import playlists</h2></div>
+          <p class="muted">Load a playlist exported as a CSV file (for example from TuneMyMusic). Localify matches each song to music already in your library. Nothing is downloaded.</p>
+          <div class="actions"><button class="ghost" data-act="importcsv">Import from CSV…</button></div></section>
         <section><div class="sh"><h2>Video folders</h2></div>
           ${S.videoFolders.map((f) => `<div class="frow">${icon('folder', 20)}<span class="fpath">${esc(f)}</span><button class="ghost" data-act="removevideofolder" data-arg="${esc(f)}">Remove</button></div>`).join('') || '<p class="muted">No folders yet.</p>'}
           <div class="actions"><button class="primary" data-act="addvideofolder">Add video folder</button></div>
@@ -410,10 +413,22 @@
     }).catch(() => {});
   }
 
+  function showCsvResult(r) {
+    const made = r.result.filter((x) => x.isNew).length, upd = r.result.length - made;
+    const miss = r.result.reduce((n, x) => n + x.total - x.found, 0);
+    const did = [made && `Created ${plural(made, 'playlist')}`, upd && `${made ? 'updated' : 'Updated'} ${plural(upd, 'playlist')}`].filter(Boolean).join(' and ');
+    showModal(`<h2>Playlists imported</h2>
+      <p class="muted">${did} from <b>${esc(r.file)}</b>. ${miss ? `${plural(miss, 'song')} not found in your library.` : 'Every song was found.'}</p>
+      <div class="fgl">${r.result.map((x) => `<div class="fg"><span class="fn">${esc(x.name)} <span class="muted small">· ${x.isNew ? 'new' : 'updated'}</span></span><span class="muted fc">${x.found.toLocaleString()} of ${plural(x.total, 'song')}</span></div>` +
+        (x.total > x.found ? `<details class="fg csvmiss"><summary class="muted small">${(x.total - x.found).toLocaleString()} not found</summary><ul>${x.missing.map((m) => `<li>${esc(m.title)} — ${esc(m.artist)}</li>`).join('')}</ul></details>` : '')).join('')}</div>
+      <div class="dactions"><span class="grow"></span><button class="primary" data-act="modal-close">Done</button></div>`);
+  }
+
   // ---------- actions ----------
   const actions_ = {
     addfolder: () => api.addFolder().then((r) => { if (!r.canceled) { S.folders = r.folders; pendingGroups = r.added; if (route().view === 'settings') renderView(true); } }),
     folderplaylists: () => offerGroups(null, true),
+    importcsv: () => api.importCsv().then((r) => { if (r.canceled) return; chip = 'playlists'; merge(r); showCsvResult(r); }).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
     'fg-toggle': () => { const boxes = $$('#modal .fg input'); const on = boxes.some((b) => !b.checked); boxes.forEach((b) => { b.checked = on; }); },
     'fg-create': () => { const keys = $$('#modal .fg input:checked').map((b) => b.value); if (!keys.length) return closeModal(); api.createPlaylistsFromFolders(keys).then((r) => { closeModal(); chip = 'playlists'; merge(r); toast(`Created ${r.created} playlist${r.created === 1 ? '' : 's'}`); }); },
     rescan: () => api.rescan(),

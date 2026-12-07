@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { scan, scanVideos } = require('./scanner');
 const { computeGroups } = require('./folders');
+const { parseCsv, matchCsv } = require('./csv');
 // Decodes any image Chromium can read (png/jpg/webp/gif, honours EXIF rotation) in a throw-away,
 // script-isolated window, crops the centre square and returns a 640x640 JPEG buffer.
 async function toSquareJpeg(file) {
@@ -150,6 +151,29 @@ function register({ store, getWin }) {
     }
     store.save();
     return { created: groups.length, ...store.lite() };
+  });
+
+  // Playlists from a CSV export, matched to songs already in the library. Re-importing replaces the songs of the same playlist.
+  h('importCsv', async () => {
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Choose a playlist CSV file', properties: ['openFile'], filters: [{ name: 'CSV files', extensions: ['csv'] }] });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    const file = r.filePaths[0];
+    if (path.extname(file).toLowerCase() !== '.csv') throw new Error('Please choose a .csv file');
+    if (fs.statSync(file).size > 10 * 1024 * 1024) throw new Error('That CSV is larger than 10 MB');
+    const lists = matchCsv(parseCsv(fs.readFileSync(file, 'utf8')), Object.values(store.state.tracks), path.basename(file, path.extname(file)));
+    const now = Date.now();
+    const result = lists.map((l) => {
+      const key = 'csv:' + l.name.toLowerCase();
+      let p = store.state.playlists.find((x) => x.sourceKey === key);
+      const isNew = !p;
+      if (p) { p.trackIds = l.trackIds; p.updatedAt = now; } else {
+        p = { id: 'p' + crypto.randomBytes(6).toString('hex'), name: l.name, description: '', image: null, trackIds: l.trackIds, createdAt: now, updatedAt: now, sourceKey: key };
+        store.state.playlists.push(p);
+      }
+      return { name: p.name, isNew, found: l.trackIds.length, total: l.total, missing: l.missing.slice(0, 200) };
+    });
+    store.save();
+    return { file: path.basename(file), result, ...store.lite() };
   });
 
   h('createPlaylist', (name) => {

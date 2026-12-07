@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   rescan: () => inv('rescan'),
   getFolderGroups: (root) => inv('getFolderGroups', root),
   createPlaylistsFromFolders: (keys) => inv('createPlaylistsFromFolders', keys),
+  importCsv: () => inv('importCsv'),
   createPlaylist: (name) => inv('createPlaylist', name),
   updatePlaylist: (id, patch) => inv('updatePlaylist', id, patch),
   deletePlaylist: (id) => inv('deletePlaylist', id),
