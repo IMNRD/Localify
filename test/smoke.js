@@ -46,6 +46,13 @@ ff('-f', 'lavfi', '-i', 'testsrc=s=320x180:d=30', '-c:v', 'libx264', '-pix_fmt',
 ff('-f', 'lavfi', '-i', 'testsrc=s=320x180:d=4', '-c:v', 'libvpx-vp9', path.join(videos, 'Clip.webm'));
 ff('-f', 'lavfi', '-i', 'testsrc=s=640x360:d=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(videos, 'Concert.mkv'));
 fs.writeFileSync(path.join(videos, 'old.avi'), 'x');
+// stand-in yt-dlp on PATH (YouTube is not reachable here); it writes real files with ffmpeg
+const bin = path.join(root, 'bin');
+fs.mkdirSync(bin);
+fs.copyFileSync(path.join(__dirname, 'fake-yt-dlp.js'), path.join(bin, 'yt-dlp'));
+fs.chmodSync(path.join(bin, 'yt-dlp'), 0o755);
+process.env.PATH = bin + path.delimiter + process.env.PATH;
+process.env.FAKE_YTDLP_DELAY = '1200';
 
 let nextDialog = null;
 dialog.showOpenDialog = async () => nextDialog;
@@ -300,6 +307,48 @@ app.whenReady().then(async () => {
     nextDialog = { canceled: true, filePaths: [] };
     assert.strictEqual(await js(`window.api.importCsv().then(r=>r.canceled)`), true);
     assert.strictEqual(await js('L.S.playlists.length'), n);
+  });
+
+  // downloading songs the library doesn't have
+  await check('import summary offers to download the missing songs', async () => {
+    fs.writeFileSync(csv, 'Track name,Artist name,Album,Playlist name\nMidnight Drive Song 1,Neon Harbor,,DL Mix\nBrand New Tune,Some Artist,New Album,DL Mix\n' +
+      'Midnight Drive Song 3,Neon Harbor,,DL Mix\nnomatch tune,Nobody,,DL Mix\n');
+    await importCsv(csv);
+    assert.ok((await js(`document.querySelector('[data-act=dlstart]')?.innerText || ''`)).includes('Download 2 songs'));
+  });
+  await check('Download opens the queue; pill, top bar, Home strip and playlist placeholders show progress', async () => {
+    await js(`document.querySelector('[data-act=dlstart]').click()`);
+    for (let i = 0; i < 20 && !(await js(`!!document.querySelector('[data-act=dlpause]')`)); i++) await sleep(100);
+    assert.strictEqual(await js('document.querySelector("h1.page")?.innerText'), 'Downloads');
+    assert.strictEqual(await js(`document.querySelectorAll('.dq:not(.dqh)').length`), 2);
+    assert.ok((await js(`document.querySelector('#view').innerText`)).includes('Brand New Tune'));
+    await sleep(700);
+    await shot('13c-downloads-queue');
+    assert.strictEqual(await js(`document.querySelector('#dlpill').hidden`), false, 'pill visible');
+    assert.ok((await js(`document.querySelector('#dlpillTxt').innerText`)).startsWith('Downloading'));
+    assert.strictEqual(await js(`document.querySelector('#dlbar').hidden`), false, 'top-edge bar visible');
+    await js(`document.querySelector('[data-go=home]').click()`); await sleep(200);
+    assert.ok(await js(`!!document.querySelector('#dlstrip .dlbanner')`), 'Home strip');
+    await shot('13d-downloads-home');
+    const pid = await js(`L.S.playlists.find(p=>p.name==='DL Mix').id`);
+    await js(`document.querySelector('[data-go="playlist:${pid}"]').click()`); await sleep(300);
+    assert.strictEqual(await js(`document.querySelectorAll('#view .row.dl').length`), 2, 'placeholders in the playlist');
+    assert.ok((await js(`document.querySelector('.hsub').innerText`)).includes('2 of 4 songs'));
+    assert.deepStrictEqual(await js(`[...document.querySelectorAll('#view .row .t')].map(e=>e.innerText)`), ['Midnight Drive Song 1', 'Brand New Tune', 'Midnight Drive Song 3', 'nomatch tune'], 'placeholders sit at their CSV position');
+    await shot('13e-downloads-playlist');
+  });
+  await check('finished songs land in the playlist at their CSV position; failures offer Retry', async () => {
+    for (let i = 0; i < 60 && (await js(`window.api.getDownloads().then(d=>d.jobs.some(j=>j.status!=='done'&&j.status!=='failed'))`)); i++) await sleep(250);
+    await sleep(500);
+    assert.deepStrictEqual(await plTitles('DL Mix'), ['Midnight Drive Song 1', 'Brand New Tune', 'Midnight Drive Song 3']);
+    assert.strictEqual(await js(`[...L.S.tracks.values()].find(t=>t.title==='Brand New Tune').artist`), 'Some Artist');
+    assert.ok(fs.existsSync(path.join(music, 'Localify Downloads', 'Some Artist - Brand New Tune.m4a')));
+    assert.strictEqual(await js(`document.querySelectorAll('#view .row.dl').length`), 1, 'only the failed song is still a placeholder');
+    assert.ok((await js(`document.querySelector('#view .row.dl').innerText`)).includes('No good match'));
+    assert.strictEqual(await js(`document.querySelector('#dlpill').hidden`), true, 'pill hides when nothing is running');
+    await js(`document.querySelector('[data-go=home]').click()`); await sleep(150);
+    assert.ok(!(await js(`!!document.querySelector('#dlstrip .dlbanner')`)), 'Home strip gone');
+    assert.strictEqual(await js(`window.api.downloadMissing().then(d=>d.jobs.length)`), 2, 'downloading again does not queue duplicates');
   });
 
   // layout + videos

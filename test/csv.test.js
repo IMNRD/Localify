@@ -23,7 +23,8 @@ const rows = parseCsv(['Track name,Artist name,Album,Playlist name',
 const [mix, other] = matchCsv(rows, tracks, 'file');
 assert.strictEqual(mix.name, 'Mix');
 assert.deepStrictEqual(mix.trackIds, ['a1', 'a2', 'l1', 'c1'], 'artist decides, album breaks ties, accents/case/suffixes ignored');
-assert.deepStrictEqual(mix.missing, [{ title: 'Hello', artist: 'Nobody' }, { title: 'Gone', artist: 'Ghost' }], 'wrong artist and unavailable tracks are missing');
+assert.deepStrictEqual(mix.missing, [{ title: 'Hello', artist: 'Nobody', album: '', index: 3 }, { title: 'Gone', artist: 'Ghost', album: '', index: 5 }], 'wrong artist and unavailable tracks are missing, with their row position');
+assert.deepStrictEqual(mix.slots.map((x) => x.index), [0, 1, 2, 4], 'matched rows keep their position');
 assert.strictEqual(mix.total, 6);
 assert.deepStrictEqual([other.trackIds, other.total], [['f1'], 1], 'one shared artist is enough; rows without a title are skipped');
 

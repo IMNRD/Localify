@@ -6,6 +6,7 @@
   const RH = 56;
   let hist = [{ view: 'music' }], hi = 0, chip = 'playlists', lists = [], cleanups = [], painters = new Set(), editingId = null, pendingGroups = null;
   const route = () => hist[hi];
+  let dl = { jobs: [], paused: false, avgMs: 0 }, dlById = new Map(), dlKey = '';
 
   // ---------- navigation ----------
   function navigate(r, replace = false) {
@@ -42,6 +43,66 @@
     P.play(ids, 0);
   }
   const merge = (lite) => { L.mergeLite(lite); renderSide(); renderView(true); L.renderBar(); };
+
+  // ---------- downloads ----------
+  const RUNNING = new Set(['searching', 'downloading', 'converting']);
+  function dlCounts() {
+    const c = { done: 0, failed: 0, waiting: 0, running: 0, part: 0, total: dl.jobs.length };
+    for (const j of dl.jobs) {
+      if (j.status === 'done') c.done++; else if (j.status === 'failed') c.failed++; else if (j.status === 'waiting') c.waiting++;
+      else { c.running++; c.part += j.status === 'converting' ? 1 : j.status === 'downloading' ? j.pct / 100 : 0; }
+    }
+    c.active = c.waiting + c.running;
+    c.pct = c.total ? Math.round(((c.done + c.failed + c.part) / c.total) * 100) : 0;
+    c.mins = dl.avgMs && c.active ? Math.max(1, Math.round((dl.avgMs * c.active) / 2 / 60000)) : 0;
+    c.label = `${dl.paused ? 'Paused' : 'Downloading'} ${Math.min(c.total, c.done + c.failed + 1).toLocaleString()} of ${c.total.toLocaleString()}`;
+    return c;
+  }
+  function dlStatus(j) {
+    if (!j) return '<span class="st"></span>';
+    if (j.status === 'done') return `<span class="st ok">${icon('check', 16)} Added</span>`;
+    if (j.status === 'failed') return `<span class="st bad" title="${esc(j.error)}">${esc(j.error)} · <button class="link" data-act="dlretry" data-arg="${j.id}">Retry</button></span>`;
+    if (j.status === 'downloading') return `<span class="st"><span class="bar"><i style="width:${j.pct}%"></i></span>${Math.round(j.pct)}%</span>`;
+    return `<span class="st">${{ waiting: 'Waiting', searching: 'Searching…', converting: 'Converting…' }[j.status]}</span>`;
+  }
+  const plName = (id) => S.playlists.find((p) => p.id === id)?.name || '';
+  function dlStrip() {
+    const c = dlCounts();
+    if (!c.active) return '';
+    const now = dl.jobs.find((j) => RUNNING.has(j.status));
+    return `<div class="dlbanner" data-go="downloads"><b>${c.label}</b><div class="bar"><i style="width:${c.pct}%"></i></div><span class="muted small">${now ? esc(plName(now.playlistId)) + ' · ' : ''}${c.mins ? `about ${plural(c.mins, 'min')} left` : 'starting…'} ›</span></div>`;
+  }
+  // Puts placeholder ids ("dl:<job>") for queued songs where they will land in the playlist.
+  function withPending(ids, pend) {
+    const sorted = pend.slice().sort((a, b) => a.at - b.at || a.index - b.index);
+    const out = [];
+    let k = 0;
+    for (let i = 0; i <= ids.length; i++) {
+      while (k < sorted.length && sorted[k].at <= i) out.push('dl:' + sorted[k++].id);
+      if (i < ids.length) out.push(ids[i]);
+    }
+    return out;
+  }
+  function paintDl() {
+    const c = dlCounts();
+    const pill = $('#dlpill');
+    pill.hidden = !c.active;
+    pill.style.setProperty('--p', c.pct + '%');
+    $('#dlpillTxt').textContent = c.label;
+    $('#dlbar').hidden = !c.active;
+    $('#dlbar i').style.width = c.pct + '%';
+    const strip = $('#dlstrip');
+    if (strip) strip.innerHTML = dlStrip();
+    const r = route();
+    if (r.view === 'downloads') return renderView(true);
+    if (r.view === 'playlist') {
+      // new or removed placeholders need a re-render; progress only needs the visible rows repainted
+      if (pendingKey(r.id) !== dlKey) renderView(true); else painters.forEach((p) => p(true));
+    }
+  }
+  const setDl = (d) => { dl = d; dlById = new Map(d.jobs.map((j) => [j.id, j])); paintDl(); };
+  const pendingFor = (pid) => dl.jobs.filter((j) => j.playlistId === pid && j.status !== 'done');
+  const pendingKey = (pid) => pendingFor(pid).map((j) => j.id + '@' + j.at).join();
 
   // ---------- html builders ----------
   const section = (title, inner) => `<section><div class="sh"><h2>${title}</h2></div>${inner}</section>`;
@@ -95,6 +156,10 @@
     return `<div class="thead ${na}"><div>#</div><div>Title</div>${opts.noAlbum ? '' : '<div>Album</div>'}<div></div><div class="r">${icon('clock', 16)}</div></div><div class="vlist ${na}" data-n="${n}"></div>`;
   }
   function rowHTML(id, i, opts, cur) {
+    if (id.startsWith('dl:')) {
+      const j = dlById.get(+id.slice(3));
+      return `<div class="row dl" data-i="${i}"><div class="c-num"><span class="n">${i + 1}</span></div><div class="c-title">${art(null, 'rowart')}<div class="tt"><div class="t">${esc(j?.title || '')}</div><div class="a">${esc(j?.artist || '')}</div></div></div>${opts.noAlbum ? '' : `<div class="c-album">${dlStatus(j)}</div>`}<div></div><div class="c-dur"></div></div>`;
+    }
     const t = S.tracks.get(id);
     const alb = opts.noAlbum ? '' : '<div class="c-album"></div>';
     if (!t) {
@@ -176,11 +241,11 @@
     home() {
       const recent = S.videos.filter((v) => v.watchedAt).sort(byWatched).slice(0, 8);
       if (!S.playlists.length && !recent.length) {
-        return `<h1 class="page">Home</h1>` + empty('Nothing here yet', 'Your top playlists and recently watched videos will show up here.', false);
+        return `<div id="dlstrip">${dlStrip()}</div><h1 class="page">Home</h1>` + empty('Nothing here yet', 'Your top playlists and recently watched videos will show up here.', false);
       }
       const plays = (p) => p.trackIds.reduce((a, id) => a + (S.tracks.get(id)?.plays || 0), 0);
       const top = S.playlists.map((p) => [p, plays(p)]).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p]) => p);
-      let out = `<h1 class="page">Home</h1>`;
+      let out = `<div id="dlstrip">${dlStrip()}</div><h1 class="page">Home</h1>`;
       if (top.length) out += section('Your top playlists', `<div class="cards">${top.map(playlistCard).join('')}</div>`);
       if (recent.length) out += section('Recently watched', `<div class="vcards">${recent.map(videoCard).join('')}</div>`);
       return out;
@@ -188,7 +253,7 @@
     music() {
       if (!S.list.length) return libraryEmpty();
       const h = new Date().getHours();
-      let out = `<h1 class="page">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}</h1>`;
+      let out = `<div id="dlstrip">${dlStrip()}</div><h1 class="page">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}</h1>`;
       const tile = (go, cover, name) => `<div class="tile" data-go="${go}"><div class="tcover">${cover}</div><div class="tname">${esc(name)}</div><button class="cardplay" data-play="${go}" title="Play">${icon('play', 22)}</button></div>`;
       out += `<div class="tiles">${tile('liked', likedCover(), 'Liked Songs')}${S.playlists.slice(0, 5).map((p) => tile('playlist:' + p.id, plCover(p), p.name)).join('')}</div>`;
       const recent = S.recent.map((id) => S.tracks.get(id)).filter(Boolean).slice(0, 12);
@@ -244,11 +309,18 @@
     playlist(r) {
       const p = S.playlists.find((x) => x.id === r.id);
       if (!p) return empty('Playlist not found', 'It may have been deleted.', false);
-      const ids = p.trackIds;
+      const pend = pendingFor(p.id);
+      dlKey = pendingKey(p.id);
+      const ids = pend.length ? withPending(p.trackIds, pend) : p.trackIds;
+      const busy = pend.filter((j) => j.status !== 'failed').length;
+      const dlSub = pend.length ? ` · <span class="dlsub">${busy ? `downloading ${busy}` : `${pend.length} not found`}</span>` : '';
       const extra = `<button class="ib lg" data-act="editpl" data-arg="${p.id}" title="Edit details">${icon('edit', 24)}</button><button class="ib lg" data-act="delpl" data-arg="${p.id}" title="Delete playlist">${icon('trash', 24)}</button>`;
-      return hero({ type: 'Playlist', title: p.name, desc: p.description, sub: `${plural(ids.length, 'song')}${ids.length ? ', ' + fmtLong(totalSec(ids)) : ''}`, cover: plCover(p), editId: p.id }) +
+      const n = p.trackIds.length;
+      const sub = pend.length ? `${n.toLocaleString()} of ${plural(n + pend.length, 'song')}${dlSub}` : `${plural(n, 'song')}${n ? ', ' + fmtLong(totalSec(ids)) : ''}`;
+      return hero({ type: 'Playlist', title: p.name, desc: p.description, sub, cover: plCover(p), editId: p.id }) +
         actions(`playlist:${p.id}`, extra) +
-        (ids.length ? table(ids, { playlistId: p.id }) : `<div class="empty small"><h2>Nothing here yet</h2><p>Add songs from Music or Search</p></div>`);
+        // while songs are still coming in, rows can't be dragged or removed (placeholders shift the indexes)
+        (ids.length ? table(ids, pend.length ? {} : { playlistId: p.id }) : `<div class="empty small"><h2>Nothing here yet</h2><p>Add songs from Music or Search</p></div>`);
     },
     album(r) {
       const a = S.albums.get(r.id);
@@ -278,6 +350,17 @@
       return `<h1 class="page">Queue</h1>${section('Now playing', t ? `<div class="qrow now">${art(t.artHash, 'rowart')}<div class="tt"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div></div>` : '')}` +
         section('Next up', upcoming.length ? upcoming.join('') + (more > 0 ? `<p class="muted">+ ${more} more</p>` : '') : '<p class="muted">Nothing queued after this song.</p>');
     },
+    downloads() {
+      if (!dl.jobs.length) return `<h1 class="page">Downloads</h1><p class="muted">Nothing is downloading. Import a CSV in Settings to download songs that aren't in your library.</p>`;
+      const c = dlCounts();
+      const parts = [[c.done, 'done'], [c.running, 'downloading'], [c.waiting, 'waiting'], [c.failed, 'failed']].filter(([x]) => x).map(([x, w]) => `${x.toLocaleString()} ${w}`);
+      if (c.mins) parts.push(`about ${plural(c.mins, 'min')} left`);
+      const btns = c.active ? `<button class="ghost" data-act="dlpause">${dl.paused ? 'Resume' : 'Pause'}</button><button class="ghost" data-act="dlcancel">Cancel all</button>` : '';
+      // shortcut: the whole list is rebuilt on each update (4x a second at most); virtualize if queues of thousands feel slow.
+      return `<h1 class="page">Downloads</h1><div class="dlsum"><div class="grow"><div class="bar big"><i style="width:${c.pct}%"></i></div><p class="muted small">${parts.join(' · ')}</p></div>${btns}</div>
+        <div class="dq dqh"><span class="n">#</span><span>Title</span><span>Playlist</span><span>Status</span></div>
+        ${dl.jobs.map((j, i) => `<div class="dq ${RUNNING.has(j.status) ? 'now' : ''}"><span class="n">${i + 1}</span><div class="tt"><div class="t">${esc(j.title)}</div><div class="a">${esc(j.artist)}</div></div><span class="a">${esc(plName(j.playlistId))}</span>${dlStatus(j)}</div>`).join('')}`;
+    },
     settings() {
       const gone = S.list.filter((t) => !t.available).length;
       return `<h1 class="page">Settings</h1>
@@ -295,7 +378,7 @@
         <section><div class="sh"><h2>Library</h2></div>
           <p class="muted">${plural(S.list.length, 'song')} · ${plural(S.albums.size, 'album')} · ${plural(S.artists.size, 'artist')}${gone ? ` · ${gone} missing` : ''}</p>
           <p class="muted">Last scanned: ${S.lastScanAt ? esc(new Date(S.lastScanAt).toLocaleString()) : 'never'}</p></section>
-        <section><div class="sh"><h2>About</h2></div><p class="muted">Localify works fully offline. Your library, playlists and cover images are stored on this computer only.</p></section>`;
+        <section><div class="sh"><h2>About</h2></div><p class="muted">Localify only uses the internet when you choose to download songs from an imported CSV (searched and downloaded from YouTube). Your library, playlists and cover images are stored on this computer only.</p></section>`;
     },
   };
   const scanText = () => (S.scan.scanning ? `Scanning… ${(S.scan.total || S.scan.done || 0).toLocaleString()} files` : '');
@@ -421,13 +504,18 @@
       <p class="muted">${did} from <b>${esc(r.file)}</b>. ${miss ? `${plural(miss, 'song')} not found in your library.` : 'Every song was found.'}</p>
       <div class="fgl">${r.result.map((x) => `<div class="fg"><span class="fn">${esc(x.name)} <span class="muted small">· ${x.isNew ? 'new' : 'updated'}</span></span><span class="muted fc">${x.found.toLocaleString()} of ${plural(x.total, 'song')}</span></div>` +
         (x.total > x.found ? `<details class="fg csvmiss"><summary class="muted small">${(x.total - x.found).toLocaleString()} not found</summary><ul>${x.missing.map((m) => `<li>${esc(m.title)} — ${esc(m.artist)}</li>`).join('')}</ul></details>` : '')).join('')}</div>
-      <div class="dactions"><span class="grow"></span><button class="primary" data-act="modal-close">Done</button></div>`);
+      ${miss ? `<p class="muted small">Missing songs can be found on YouTube and downloaded into <b>${esc(S.folders[0] || 'your music folder')}\\Localify Downloads</b>. They are added to these playlists as each one finishes.</p>` : ''}
+      <div class="dactions"><span class="grow"></span>${miss ? `<button class="ghost" data-act="modal-close">Not now</button><button class="primary" data-act="dlstart">Download ${plural(miss, 'song')}</button>` : '<button class="primary" data-act="modal-close">Done</button>'}</div>`);
   }
 
   // ---------- actions ----------
   const actions_ = {
     addfolder: () => api.addFolder().then((r) => { if (!r.canceled) { S.folders = r.folders; pendingGroups = r.added; if (route().view === 'settings') renderView(true); } }),
     folderplaylists: () => offerGroups(null, true),
+    dlstart: () => api.downloadMissing().then((d) => { closeModal(); setDl(d); go('downloads'); }).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
+    dlpause: () => api.pauseDownloads(!dl.paused).then(setDl),
+    dlcancel: () => api.cancelDownloads().then(setDl),
+    dlretry: (arg) => api.retryDownload(+arg).then(setDl),
     importcsv: () => api.importCsv().then((r) => { if (r.canceled) return; chip = 'playlists'; merge(r); showCsvResult(r); }).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
     'fg-toggle': () => { const boxes = $$('#modal .fg input'); const on = boxes.some((b) => !b.checked); boxes.forEach((b) => { b.checked = on; }); },
     'fg-create': () => { const keys = $$('#modal .fg input:checked').map((b) => b.value); if (!keys.length) return closeModal(); api.createPlaylistsFromFolders(keys).then((r) => { closeModal(); chip = 'playlists'; merge(r); toast(`Created ${r.created} playlist${r.created === 1 ? '' : 's'}`); }); },
@@ -477,11 +565,11 @@
   });
   document.addEventListener('dblclick', (e) => {
     const row = e.target.closest('.row');
-    if (!row || row.classList.contains('gone') || e.target.closest('a,button')) return;
+    if (!row || row.classList.contains('gone') || row.classList.contains('dl') || e.target.closest('a,button')) return;
     P.ctx = null; P.play(row.closest('.vlist')._ids, +row.dataset.i);
   });
   document.addEventListener('contextmenu', (e) => {
-    const row = e.target.closest('.row');
+    const row = e.target.closest('.row:not(.dl)');
     const pl = e.target.closest('[data-pl]');
     if (row) { e.preventDefault(); return openTrackMenu(row, e.clientX, e.clientY); }
     if (pl) {
@@ -565,6 +653,8 @@
       if (was && !p.scanning && route().view === 'music' && !S.list.length) renderView(true);
       if (was && !p.scanning && pendingGroups) { const root = pendingGroups; pendingGroups = null; offerGroups(root, false); }
     });
+    api.onDownloads(setDl);
+    api.getDownloads().then(setDl);
     api.onMediaKey((k) => (k === 'playpause' ? P.toggle() : k === 'next' ? P.next(true) : P.prev()));
   })();
 })();

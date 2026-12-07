@@ -18,6 +18,10 @@ echo  Downloading components. This needs internet and takes a minute or two...
 echo.
 call npm install
 if errorlevel 1 goto npmfail
+echo.
+echo  Getting the song download tools (yt-dlp and ffmpeg, about 100 MB)...
+call node scripts\get-tools.js
+if errorlevel 1 echo  Song downloads will not work until this succeeds. Run this file again later.
 
 echo.
 echo  Creating shortcuts...
