@@ -38,7 +38,7 @@ app.whenReady().then(() => {
   require('./protocols').register(store);
   backend = require('./ipc').register({ store, getWin: () => win });
   createWindow();
-  win.webContents.once('did-finish-load', () => backend.runScan());
+  win.webContents.once('did-finish-load', () => backend.runScan().then(backend.startSync));
 
   const keys = { MediaPlayPause: 'playpause', MediaNextTrack: 'next', MediaPreviousTrack: 'prev' };
   for (const [accel, name] of Object.entries(keys)) {

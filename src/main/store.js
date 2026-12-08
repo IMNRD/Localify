@@ -5,7 +5,8 @@ const path = require('path');
 function createStore(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'library.json');
-  const empty = () => ({ folders: [], tracks: {}, playlists: [], liked: [], recent: [], lastScanAt: 0, videoFolders: [], videos: {} });
+  const empty = () => ({ folders: [], tracks: {}, playlists: [], liked: [], recent: [], lastScanAt: 0, videoFolders: [], videos: {},
+    csvRows: {}, syncDir: null, sync: { onStart: false, everyHours: 0 }, lastSyncAt: 0 });
   let state = empty();
   let recovered = false;
   let timer = null;
@@ -38,7 +39,8 @@ function createStore(dir) {
     save,
     flush,
     snapshot() {
-      return { ...state, tracks: Object.values(state.tracks), videos: Object.values(state.videos) };
+      const { csvRows, ...rest } = state; // CSV rows stay in the main process
+      return { ...rest, tracks: Object.values(state.tracks), videos: Object.values(state.videos) };
     },
     lite() {
       return { playlists: state.playlists, liked: state.liked, recent: state.recent };

@@ -43,8 +43,8 @@ const HEADERS = {
 const cut = (s, n) => String(s || '').trim().slice(0, n);
 
 // rows: output of parseCsv (first row = header). tracks: library tracks. fallbackName: used when there is no playlist column.
-// Returns [{name, total, trackIds, slots:[{index, trackId}], missing:[{title, artist, album, index}]}] in first-seen order;
-// index = the row's position within its playlist, so downloads can be put back in CSV order.
+// Returns [{name, total, trackIds, rows:[{title, artist, album, trackId|null}], missing:[{title, artist, album, index}]}]
+// in first-seen order; index = the row's position within its playlist, so downloads can be put back in CSV order.
 function matchCsv(rows, tracks, fallbackName) {
   const header = (rows[0] || []).map((h) => plain(h).replace(/[^a-z]/g, ''));
   const col = Object.fromEntries(Object.entries(HEADERS).map(([k, names]) => [k, header.findIndex((h) => names.includes(h))]));
@@ -66,7 +66,7 @@ function matchCsv(rows, tracks, fallbackName) {
     const key = name.toLowerCase();
     if (!lists.has(key)) {
       if (lists.size >= 200) throw new Error('This CSV has more than 200 playlists');
-      lists.set(key, { name, total: 0, trackIds: [], slots: [], missing: [] });
+      lists.set(key, { name, total: 0, trackIds: [], rows: [], missing: [] });
     }
     const l = lists.get(key);
     const index = l.total++;
@@ -75,9 +75,31 @@ function matchCsv(rows, tracks, fallbackName) {
     const album = plainWords(albumRaw);
     const hits = (byTitle.get(cleanTitle(title)) || []).filter((t) => artists(`${t.artist},${t.albumArtist || ''}`).some((a) => want.has(a)));
     const hit = hits.find((t) => album && plainWords(t.album) === album) || hits[0];
-    if (hit) { l.trackIds.push(hit.id); l.slots.push({ index, trackId: hit.id }); } else l.missing.push({ title, artist, album: albumRaw, index });
+    l.rows.push({ title, artist, album: albumRaw, trackId: hit ? hit.id : null });
+    if (hit) l.trackIds.push(hit.id); else l.missing.push({ title, artist, album: albumRaw, index });
   }
   return [...lists.values()];
 }
 
-module.exports = { parseCsv, matchCsv, cleanTitle, plainWords };
+// Same song = same cleaned title + artist text.
+const rowKey = (r) => cleanTitle(r.title) + '|' + plainWords(r.artist);
+
+// Compares the rows seen last time with a new export of the same playlist. Rows that stayed keep the track they
+// already had (e.g. a downloaded song). Returns the new rows, how many rows are new, which rows now have a track
+// they didn't have before (to insert), and the old rows that are gone.
+function diffRows(old, next) {
+  const pool = new Map();
+  for (const r of old) { const k = rowKey(r); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(r); }
+  let added = 0;
+  const insert = [];
+  const rows = next.map((r, i) => {
+    const prev = pool.get(rowKey(r))?.shift();
+    if (!prev) added++;
+    const trackId = prev?.trackId || r.trackId;
+    if (trackId && !prev?.trackId) insert.push(i);
+    return { ...r, trackId };
+  });
+  return { rows, added, insert, removed: [...pool.values()].flat() };
+}
+
+module.exports = { parseCsv, matchCsv, cleanTitle, plainWords, rowKey, diffRows };

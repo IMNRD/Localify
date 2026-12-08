@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld('api', {
   pauseDownloads: (on) => inv('pauseDownloads', on),
   cancelDownloads: () => inv('cancelDownloads'),
   retryDownload: (id) => inv('retryDownload', id),
+  chooseSyncDir: () => inv('chooseSyncDir'),
+  checkSync: (id) => inv('checkSync', id),
+  setSyncOptions: (o) => inv('setSyncOptions', o),
+  removeSyncedSongs: (items) => inv('removeSyncedSongs', items),
   createPlaylist: (name) => inv('createPlaylist', name),
   updatePlaylist: (id, patch) => inv('updatePlaylist', id, patch),
   deletePlaylist: (id) => inv('deletePlaylist', id),
@@ -32,4 +36,5 @@ contextBridge.exposeInMainWorld('api', {
   onScanProgress: (cb) => on('scan-progress', cb),
   onMediaKey: (cb) => on('media-key', cb),
   onDownloads: (cb) => on('downloads', cb),
+  onSyncResult: (cb) => on('sync-result', cb),
 });

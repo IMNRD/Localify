@@ -7,6 +7,7 @@
   let hist = [{ view: 'music' }], hi = 0, chip = 'playlists', lists = [], cleanups = [], painters = new Set(), editingId = null, pendingGroups = null;
   const route = () => hist[hi];
   let dl = { jobs: [], paused: false, avgMs: 0 }, dlById = new Map(), dlKey = '';
+  let sync = { syncDir: null, sync: { onStart: false, everyHours: 0 }, lastSyncAt: 0 };
 
   // ---------- navigation ----------
   function navigate(r, replace = false) {
@@ -21,6 +22,7 @@
 
   // ---------- helpers ----------
   const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return !t ? 'never checked' : m < 1 ? 'checked just now' : m < 60 ? `checked ${plural(m, 'minute')} ago` : m < 1440 ? `checked ${plural(Math.round(m / 60), 'hour')} ago` : `checked ${plural(Math.round(m / 1440), 'day')} ago`; };
   const totalSec = (ids) => ids.reduce((a, id) => a + (S.tracks.get(id)?.durationSec || 0), 0);
   function ctxIds(ctx) {
     const [kind, id] = ctx.split(':');
@@ -317,7 +319,8 @@
       const extra = `<button class="ib lg" data-act="editpl" data-arg="${p.id}" title="Edit details">${icon('edit', 24)}</button><button class="ib lg" data-act="delpl" data-arg="${p.id}" title="Delete playlist">${icon('trash', 24)}</button>`;
       const n = p.trackIds.length;
       const sub = pend.length ? `${n.toLocaleString()} of ${plural(n + pend.length, 'song')}${dlSub}` : `${plural(n, 'song')}${n ? ', ' + fmtLong(totalSec(ids)) : ''}`;
-      return hero({ type: 'Playlist', title: p.name, desc: p.description, sub, cover: plCover(p), editId: p.id }) +
+      const tag = p.syncFile ? `<div class="synctag"><span class="badge ${p.syncGone ? 'warn' : ''}">${p.syncGone ? `${esc(p.syncFile)} is gone from the sync folder` : `⟳ Synced from ${esc(p.syncFile)} · ${ago(p.checkedAt)}`}</span><button class="ghost sm" data-act="synccheck" data-arg="${p.id}">Check now</button></div>` : '';
+      return hero({ type: 'Playlist', title: p.name, desc: p.description, sub: sub + tag, cover: plCover(p), editId: p.id }) +
         actions(`playlist:${p.id}`, extra) +
         // while songs are still coming in, rows can't be dragged or removed (placeholders shift the indexes)
         (ids.length ? table(ids, pend.length ? {} : { playlistId: p.id }) : `<div class="empty small"><h2>Nothing here yet</h2><p>Add songs from Music or Search</p></div>`);
@@ -369,8 +372,9 @@
           <div class="actions"><button class="primary" data-act="addfolder">Add music folder</button><button class="ghost" data-act="rescan">Rescan</button><button class="ghost" data-act="folderplaylists">Playlists from folders…</button></div>
           <p class="muted" id="scanTxt">${scanText()}</p></section>
         <section><div class="sh"><h2>Import playlists</h2></div>
-          <p class="muted">Load a playlist exported as a CSV file (for example from TuneMyMusic). Localify matches each song to music already in your library. Nothing is downloaded.</p>
+          <p class="muted">Load a playlist exported as a CSV file (for example from TuneMyMusic). Localify matches each song to music already in your library, then offers to download the rest.</p>
           <div class="actions"><button class="ghost" data-act="importcsv">Import from CSV…</button></div></section>
+        ${syncSection()}
         <section><div class="sh"><h2>Video folders</h2></div>
           ${S.videoFolders.map((f) => `<div class="frow">${icon('folder', 20)}<span class="fpath">${esc(f)}</span><button class="ghost" data-act="removevideofolder" data-arg="${esc(f)}">Remove</button></div>`).join('') || '<p class="muted">No folders yet.</p>'}
           <div class="actions"><button class="primary" data-act="addvideofolder">Add video folder</button></div>
@@ -381,6 +385,19 @@
         <section><div class="sh"><h2>About</h2></div><p class="muted">Localify only uses the internet when you choose to download songs from an imported CSV (searched and downloaded from YouTube). Your library, playlists and cover images are stored on this computer only.</p></section>`;
     },
   };
+  function syncSection() {
+    const pls = S.playlists.filter((p) => p.syncFile);
+    const o = sync.sync;
+    return `<section><div class="sh"><h2>Playlist sync</h2></div>
+      <p class="muted">Export your Spotify playlists with <b>exportify.app</b> (Export All, then unzip) into the folder below. Localify keeps a playlist for each CSV in it and downloads songs you don't have.</p>
+      <div class="frow" style="margin-top:12px">${icon('folder', 20)}<span class="fpath">${sync.syncDir ? esc(sync.syncDir) : '<span class="muted">No folder chosen</span>'}</span><button class="ghost" data-act="syncdir">${sync.syncDir ? 'Change…' : 'Choose folder…'}</button></div>
+      ${pls.map((p) => `<div class="srow"><div class="fn"><div>${esc(p.name)}</div><div class="muted small">${plural(p.trackIds.length, 'song')} · ${ago(p.checkedAt)}</div></div><span class="badge ${p.syncGone ? 'warn' : p.syncNote === 'Up to date' ? '' : 'new'}">${esc(p.syncNote || '')}</span><button class="ghost" data-act="synccheck" data-arg="${p.id}">Check</button></div>`).join('')}
+      ${sync.syncDir ? `<div class="actions"><button class="primary" data-act="synccheck">Check all now</button><span class="muted small">${sync.lastSyncAt ? 'Last checked ' + esc(new Date(sync.lastSyncAt).toLocaleString()) : ''}</span></div>
+      <p class="muted small" style="margin-top:8px">Automatic checks</p>
+      <label class="toggle"><input type="checkbox" class="sw syncopt" id="syncStart" ${o.onStart ? 'checked' : ''}><span>Check when Localify starts</span></label>
+      <label class="toggle"><input type="checkbox" class="sw syncopt" id="syncTimer" ${o.everyHours ? 'checked' : ''}><span>Check every</span><select class="syncopt" id="syncHours">${[1, 6, 24].map((h) => `<option value="${h}" ${(o.everyHours || 6) === h ? 'selected' : ''}>${plural(h, 'hour')}</option>`).join('')}</select><span class="muted small">while Localify is open</span></label>
+      <p class="muted small">New songs are matched to your library first; the rest are downloaded. Songs removed from a CSV are only removed here after you say so.</p>` : ''}</section>`;
+  }
   const scanText = () => (S.scan.scanning ? `Scanning… ${(S.scan.total || S.scan.done || 0).toLocaleString()} files` : '');
 
   function renderView(keep) {
@@ -508,6 +525,27 @@
       <div class="dactions"><span class="grow"></span>${miss ? `<button class="ghost" data-act="modal-close">Not now</button><button class="primary" data-act="dlstart">Download ${plural(miss, 'song')}</button>` : '<button class="primary" data-act="modal-close">Done</button>'}</div>`);
   }
 
+  function showSyncChanges(r, manual) {
+    const ch = r.changes;
+    if (!ch.length) return manual && toast('Everything is up to date');
+    const removed = ch.some((c) => c.removed?.length);
+    const dlNote = (c) => (c.queued ? ` · ${plural(c.queued, 'song')} to download` : '');
+    showModal(`<h2>Playlists changed</h2><p class="muted">${plural(ch.length, 'playlist')} in your sync folder changed since the last check.</p>
+      <div class="fgl">${ch.map((c) => `<div class="chg"><h3>${esc(c.name)}</h3>${
+        c.error ? `<p class="rem small">Couldn't read this file: ${esc(c.error)}</p>`
+        : c.gone ? '<p class="rem small">Its CSV is gone from the sync folder. The playlist stays in Localify; it just stops syncing.</p>'
+        : `${c.isNew ? `<p class="add small">New playlist · ${plural(c.added, 'song')}${dlNote(c)}</p>` : c.added ? `<p class="add small">+ ${plural(c.added, 'song')} added${dlNote(c)}</p>` : c.queued ? `<p class="add small">${plural(c.queued, 'missing song')} to download</p>` : ''}
+          ${c.removed.length ? `<p class="rem small">− ${plural(c.removed.length, 'song')} removed from the CSV. Remove ${c.removed.length === 1 ? 'it' : 'them'} here too?</p>${c.removed.map((x) => `<label class="fg"><input type="checkbox" value="${c.id}|${esc(x.trackId)}" checked><span class="fn">${esc(x.title)} — ${esc(x.artist)}</span></label>`).join('')}` : ''}`}</div>`).join('')}</div>
+      ${removed ? '<p class="muted small">Removed songs stay in your library; only the playlist entry goes.</p>' : ''}
+      <div class="dactions"><span class="grow"></span>${removed ? '<button class="ghost" data-act="modal-close">Keep all</button><button class="primary" data-act="syncremove">Remove ticked songs</button>' : '<button class="primary" data-act="modal-close">Done</button>'}</div>`);
+  }
+  const syncDone = (manual) => (r) => { if (r.canceled) return; sync = r; chip = 'playlists'; merge(r); showSyncChanges(r, manual); };
+  function saveSyncOpts() {
+    const on = $('#syncTimer').checked;
+    api.setSyncOptions({ onStart: $('#syncStart').checked, everyHours: on ? +$('#syncHours').value : 0 }).then((o) => { sync = o; });
+  }
+  document.addEventListener('change', (e) => { if (e.target.closest('.syncopt')) saveSyncOpts(); });
+
   // ---------- actions ----------
   const actions_ = {
     addfolder: () => api.addFolder().then((r) => { if (!r.canceled) { S.folders = r.folders; pendingGroups = r.added; if (route().view === 'settings') renderView(true); } }),
@@ -516,6 +554,9 @@
     dlpause: () => api.pauseDownloads(!dl.paused).then(setDl),
     dlcancel: () => api.cancelDownloads().then(setDl),
     dlretry: (arg) => api.retryDownload(+arg).then(setDl),
+    syncdir: () => api.chooseSyncDir().then(syncDone(true)).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
+    synccheck: (arg) => api.checkSync(arg || null).then(syncDone(true)).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
+    syncremove: () => { const items = $$('#modal .chg input:checked').map((b) => { const [playlistId, trackId] = b.value.split('|'); return { playlistId, trackId }; }); closeModal(); if (items.length) api.removeSyncedSongs(items).then(merge); },
     importcsv: () => api.importCsv().then((r) => { if (r.canceled) return; chip = 'playlists'; merge(r); showCsvResult(r); }).catch((e) => toast(String(e.message).replace(/^.*Error: /, ''))),
     'fg-toggle': () => { const boxes = $$('#modal .fg input'); const on = boxes.some((b) => !b.checked); boxes.forEach((b) => { b.checked = on; }); },
     'fg-create': () => { const keys = $$('#modal .fg input:checked').map((b) => b.value); if (!keys.length) return closeModal(); api.createPlaylistsFromFolders(keys).then((r) => { closeModal(); chip = 'playlists'; merge(r); toast(`Created ${r.created} playlist${r.created === 1 ? '' : 's'}`); }); },
@@ -628,6 +669,7 @@
   // ---------- boot ----------
   function applyState(st) {
     S.folders = st.folders; S.lastScanAt = st.lastScanAt;
+    sync = { syncDir: st.syncDir, sync: st.sync, lastSyncAt: st.lastSyncAt };
     S.videoFolders = st.videoFolders; S.videos = st.videos;
     L.mergeLite(st);
     L.setTracks(st.tracks);
@@ -654,6 +696,7 @@
       if (was && !p.scanning && pendingGroups) { const root = pendingGroups; pendingGroups = null; offerGroups(root, false); }
     });
     api.onDownloads(setDl);
+    api.onSyncResult((r) => { sync = r; merge(r); showSyncChanges(r, false); });
     api.getDownloads().then(setDl);
     api.onMediaKey((k) => (k === 'playpause' ? P.toggle() : k === 'next' ? P.next(true) : P.prev()));
   })();

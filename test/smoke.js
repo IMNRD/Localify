@@ -351,6 +351,71 @@ app.whenReady().then(async () => {
     assert.strictEqual(await js(`window.api.downloadMissing().then(d=>d.jobs.length)`), 2, 'downloading again does not queue duplicates');
   });
 
+  // playlist sync from a folder of Exportify-style CSVs
+  const syncDir = path.join(root, 'sync');
+  fs.mkdirSync(syncDir);
+  const H = 'Track URI,Track Name,Artist Name(s),Album Name\n';
+  const waitModal = async () => { for (let i = 0; i < 30 && (await js(`document.querySelector('#modal').hidden`)); i++) await sleep(150); };
+  const modalText = () => js(`document.querySelector('#modal').innerText`);
+  const closeDlg = async () => { await js(`document.querySelector('#modal [data-act=modal-close]').click()`); await sleep(150); };
+  await check('sync: toggles start off; choosing a folder makes a playlist per CSV and queues unmatched songs', async () => {
+    assert.deepStrictEqual(await js('window.api.getState().then(s=>s.sync)'), { onStart: false, everyHours: 0 });
+    fs.writeFileSync(path.join(syncDir, 'Road Trip.csv'), H + 'x,Paper Planets Song 1,Neon Harbor,\nx,Paper Planets Song 2,Neon Harbor,\nx,Paper Planets Song 3,Neon Harbor,\nx,Slow Bloom Song 3,Aria Vale,\n');
+    fs.writeFileSync(path.join(syncDir, 'Old Mix.csv'), H + 'x,Slow Bloom Song 4,Aria Vale,\nx,Sync New Song,Sync Artist,Sync Album\n');
+    fs.writeFileSync(path.join(syncDir, 'notes.txt'), 'ignored');
+    await js(`document.querySelector('[data-go=settings]').click()`); await sleep(150);
+    nextDialog = { canceled: false, filePaths: [syncDir] };
+    await js(`document.querySelector('[data-act=syncdir]').click()`);
+    await waitModal();
+    const t = await modalText();
+    assert.ok(t.includes('Playlists changed') && t.includes('Road Trip') && t.includes('Old Mix') && t.includes('New playlist · 2 songs · 1 song to download'), t);
+    await closeDlg();
+    assert.deepStrictEqual(await plTitles('Road Trip'), ['Paper Planets Song 1', 'Paper Planets Song 2', 'Paper Planets Song 3', 'Slow Bloom Song 3']);
+    for (let i = 0; i < 40 && (await plTitles('Old Mix')).length < 2; i++) await sleep(250);
+    assert.deepStrictEqual(await plTitles('Old Mix'), ['Slow Bloom Song 4', 'Sync New Song'], 'downloaded song lands in its slot');
+    assert.strictEqual(await js(`document.querySelectorAll('.srow').length`), 2);
+    assert.ok((await js(`document.querySelector('#view').innerText`)).includes('Check all now'));
+    await js(`document.querySelector('.srow').scrollIntoView({block:'center'})`);
+    await shot('14a-sync-settings');
+  });
+  await check('sync: checking one playlist adds new songs in place and asks before removing; unticked songs stay', async () => {
+    fs.writeFileSync(path.join(syncDir, 'Road Trip.csv'), H + 'x,Paper Planets Song 1,Neon Harbor,\nx,Midnight Drive Song 4,Neon Harbor,\nx,Slow Bloom Song 3,Aria Vale,\n');
+    const pid = await js(`L.S.playlists.find(p=>p.name==='Road Trip').id`);
+    await js(`document.querySelector('[data-go="playlist:${pid}"]').click()`); await sleep(300);
+    assert.ok((await js(`document.querySelector('.synctag').innerText`)).includes('Synced from Road Trip.csv'));
+    await js(`document.querySelector('.synctag [data-act=synccheck]').click()`);
+    await waitModal();
+    const t = await modalText();
+    assert.ok(t.includes('+ 1 song added') && t.includes('2 songs removed from the CSV') && !t.includes('Old Mix'), t);
+    await shot('14b-sync-changes');
+    await js(`[...document.querySelectorAll('#modal .chg label')].find(l=>l.innerText.includes('Song 3')).querySelector('input').click()`);
+    await js(`document.querySelector('[data-act=syncremove]').click()`); await sleep(400);
+    assert.deepStrictEqual(await plTitles('Road Trip'), ['Paper Planets Song 1', 'Midnight Drive Song 4', 'Paper Planets Song 3', 'Slow Bloom Song 3']);
+    await shot('14c-sync-playlist');
+  });
+  await check('sync: a deleted CSV marks the playlist "CSV removed" and keeps it; a clean check says up to date', async () => {
+    fs.rmSync(path.join(syncDir, 'Old Mix.csv'));
+    await js(`document.querySelector('[data-go=settings]').click()`); await sleep(150);
+    await js(`document.querySelector('[data-act=synccheck]:not([data-arg])').click()`);
+    await waitModal();
+    assert.ok((await modalText()).includes('gone from the sync folder'));
+    await closeDlg();
+    assert.deepStrictEqual(await plTitles('Old Mix'), ['Slow Bloom Song 4', 'Sync New Song']);
+    assert.ok((await js(`document.querySelector('#view').innerText`)).includes('CSV removed'));
+    await js(`document.querySelector('[data-act=synccheck]:not([data-arg])').click()`); await sleep(400);
+    assert.strictEqual(await js(`document.querySelector('#modal').hidden`), true);
+    assert.ok((await js(`document.querySelector('#toast').innerText`)).includes('up to date'));
+  });
+  await check('sync: toggles save', async () => {
+    await js(`document.querySelector('#syncStart').click()`); await sleep(200);
+    assert.deepStrictEqual(await js('window.api.getState().then(s=>s.sync)'), { onStart: true, everyHours: 0 });
+    await js(`(() => { const s = document.querySelector('#syncHours'); s.value = '24'; document.querySelector('#syncTimer').click(); })()`); await sleep(200);
+    assert.deepStrictEqual(await js('window.api.getState().then(s=>s.sync)'), { onStart: true, everyHours: 24 });
+    assert.strictEqual(await js(`window.api.setSyncOptions({onStart:true, everyHours:5}).then(()=>'ok').catch(()=>'rejected')`), 'rejected');
+    assert.strictEqual(await js(`window.api.removeSyncedSongs('x').then(()=>'ok').catch(()=>'rejected')`), 'rejected');
+    assert.strictEqual(await js(`window.api.checkSync({}).then(()=>'ok').catch(()=>'rejected')`), 'rejected');
+  });
+
   // layout + videos
   await check('sidebar has Home/Search/Music/Videos, no Songs; gear is in the top bar', async () => {
     assert.deepStrictEqual(await js('[...document.querySelectorAll(".nav [data-go]")].map(b=>b.dataset.go)'), ['home', 'search', 'music', 'videos']);

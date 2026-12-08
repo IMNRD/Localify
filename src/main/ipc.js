@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { scan, scanVideos, indexFile } = require('./scanner');
 const { computeGroups } = require('./folders');
-const { parseCsv, matchCsv } = require('./csv');
+const { parseCsv, matchCsv, rowKey, diffRows } = require('./csv');
 const { createQueue } = require('./downloader');
 // Decodes any image Chromium can read (png/jpg/webp/gif, honours EXIF rotation) in a throw-away,
 // script-isolated window, crops the centre square and returns a 640x640 JPEG buffer.
@@ -159,14 +159,16 @@ function register({ store, getWin }) {
   // yt-dlp and ffmpeg come from tools/ (fetched and checksum-checked by scripts/get-tools.js), else from PATH.
   const toolDir = app.isPackaged ? path.join(process.resourcesPath, 'tools') : path.join(__dirname, '..', '..', 'tools');
   const tool = (n) => { const f = path.join(toolDir, process.platform === 'win32' ? n + '.exe' : n); return fs.existsSync(f) ? f : n; };
-  // shortcut: CSV positions live in memory only; after a restart, re-import the CSV to download what is still missing.
-  const csvSlots = new Map(); // playlistId -> [{index, trackId}]
-  let lastMissing = []; // [{playlistId, title, artist, album, index}] from the last import
-  // Where a song from CSV row `index` goes: after every CSV row before it that is still in the playlist.
-  const atOf = (p, index) => (csvSlots.get(p.id) || []).filter((x) => x.index < index && p.trackIds.includes(x.trackId)).length;
+  // Last-seen CSV rows of each CSV playlist: [{title, artist, album, trackId|null}]. Not sent to the window.
+  const rowsOf = (p) => store.state.csvRows[p.id] || [];
+  // Where row i's song goes: after every earlier row whose song is still in the playlist.
+  const atOf = (p, i) => rowsOf(p).slice(0, i).filter((r) => r.trackId && p.trackIds.includes(r.trackId)).length;
+  // First row still waiting for this job's song; -1 once that row is gone from the CSV.
+  const slotOf = (p, j) => rowsOf(p).findIndex((r) => !r.trackId && rowKey(r) === rowKey(j));
+  const findPl = (id) => store.state.playlists.find((x) => x.id === id);
   const dlState = () => {
     const st = queue.state();
-    for (const j of st.jobs) { const p = store.state.playlists.find((x) => x.id === j.playlistId); j.at = p ? atOf(p, j.index) : 0; }
+    for (const j of st.jobs) { const p = findPl(j.playlistId); j.index = p ? Math.max(0, slotOf(p, j)) : 0; j.at = p ? atOf(p, j.index) : 0; }
     return st;
   };
   let dlTimer = null;
@@ -178,28 +180,49 @@ function register({ store, getWin }) {
     onChange: () => { if (!dlTimer) dlTimer = setTimeout(() => { dlTimer = null; send('downloads', dlState()); }, 250); },
     onFinished: async (j, file) => {
       const id = await indexFile(store, artDir, file);
-      const p = store.state.playlists.find((x) => x.id === j.playlistId);
-      if (p) {
-        p.trackIds.splice(atOf(p, j.index), 0, id);
-        csvSlots.set(p.id, [...(csvSlots.get(p.id) || []), { index: j.index, trackId: id }]);
-        p.updatedAt = Date.now();
-      }
+      const p = findPl(j.playlistId);
+      // every row of this song gets it (a song can be in a playlist twice)
+      for (let i; p && (i = slotOf(p, j)) >= 0;) { p.trackIds.splice(atOf(p, i), 0, id); rowsOf(p)[i].trackId = id; p.updatedAt = Date.now(); }
       store.save();
       send('state', store.snapshot());
     },
   });
   app.on('will-quit', () => queue.cancel());
 
-  h('downloadMissing', () => {
+  // Queues every row of these playlists that has no song yet. Returns how many were queued.
+  function queueMissing(ids) {
     if (!store.state.folders.length) throw new Error('Add a music folder first');
     const outDir = path.join(store.state.folders[0], 'Localify Downloads');
-    queue.add(lastMissing.filter((m) => !queue.has((j) => j.playlistId === m.playlistId && j.index === m.index)).map((m) => ({ ...m, outDir })));
-    return dlState();
-  });
+    const seen = new Set(), jobs = [];
+    for (const id of ids) {
+      const p = findPl(id);
+      if (p) rowsOf(p).forEach((r, index) => {
+        const k = id + '|' + rowKey(r);
+        if (r.trackId || seen.has(k) || queue.has((j) => j.playlistId === id && rowKey(j) === rowKey(r))) return;
+        seen.add(k);
+        jobs.push({ title: r.title, artist: r.artist, album: r.album, playlistId: id, index, outDir });
+      });
+    }
+    queue.add(jobs);
+    return jobs.length;
+  }
+  let lastImported = []; // playlist ids from the last CSV import
+
+  h('downloadMissing', () => { queueMissing(lastImported); return dlState(); });
   h('getDownloads', () => dlState());
   h('pauseDownloads', (on) => { queue.setPaused(on === true); return dlState(); });
   h('cancelDownloads', () => { queue.cancel(); return dlState(); });
   h('retryDownload', (id) => { if (!Number.isInteger(id)) throw new Error('Bad download'); queue.retry(id); return dlState(); });
+
+  const newPlaylist = (name, trackIds, sourceKey, now) => {
+    const p = { id: 'p' + crypto.randomBytes(6).toString('hex'), name, description: '', image: null, trackIds, createdAt: now, updatedAt: now, sourceKey };
+    store.state.playlists.push(p);
+    return p;
+  };
+  const readCsv = (file) => {
+    if (fs.statSync(file).size > 10 * 1024 * 1024) throw new Error('That CSV is larger than 10 MB');
+    return matchCsv(parseCsv(fs.readFileSync(file, 'utf8')), Object.values(store.state.tracks), path.basename(file, path.extname(file)));
+  };
 
   // Playlists from a CSV export, matched to songs already in the library. Re-importing replaces the songs of the same playlist.
   h('importCsv', async () => {
@@ -207,24 +230,100 @@ function register({ store, getWin }) {
     if (r.canceled || !r.filePaths[0]) return { canceled: true };
     const file = r.filePaths[0];
     if (path.extname(file).toLowerCase() !== '.csv') throw new Error('Please choose a .csv file');
-    if (fs.statSync(file).size > 10 * 1024 * 1024) throw new Error('That CSV is larger than 10 MB');
-    const lists = matchCsv(parseCsv(fs.readFileSync(file, 'utf8')), Object.values(store.state.tracks), path.basename(file, path.extname(file)));
+    const lists = readCsv(file);
     const now = Date.now();
-    lastMissing = [];
+    lastImported = [];
     const result = lists.map((l) => {
       const key = 'csv:' + l.name.toLowerCase();
       let p = store.state.playlists.find((x) => x.sourceKey === key);
       const isNew = !p;
-      if (p) { p.trackIds = l.trackIds; p.updatedAt = now; } else {
-        p = { id: 'p' + crypto.randomBytes(6).toString('hex'), name: l.name, description: '', image: null, trackIds: l.trackIds, createdAt: now, updatedAt: now, sourceKey: key };
-        store.state.playlists.push(p);
-      }
-      csvSlots.set(p.id, l.slots);
-      lastMissing.push(...l.missing.map((m) => ({ ...m, playlistId: p.id })));
+      if (p) { p.trackIds = l.trackIds; p.updatedAt = now; } else p = newPlaylist(l.name, l.trackIds, key, now);
+      store.state.csvRows[p.id] = l.rows;
+      lastImported.push(p.id);
       return { name: p.name, isNew, found: l.trackIds.length, total: l.total, missing: l.missing.slice(0, 200) };
     });
     store.save();
     return { file: path.basename(file), result, ...store.lite() };
+  });
+
+  // ---- playlist sync: a folder of CSV exports (e.g. Exportify "Export All"), one playlist per file ----
+  const syncOpts = () => ({ syncDir: store.state.syncDir, sync: store.state.sync, lastSyncAt: store.state.lastSyncAt });
+  // onlyId: check just that playlist's file. Returns what changed; removed songs are only listed, never removed here.
+  function checkSync(onlyId) {
+    const dir = store.state.syncDir;
+    if (!dir) throw new Error('Choose a sync folder first');
+    if (!fs.existsSync(dir)) throw new Error("The sync folder can't be found");
+    const only = onlyId ? playlist(onlyId) : null;
+    if (only && !only.syncFile) throw new Error('This playlist is not synced');
+    const names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /\.csv$/i.test(e.name)).map((e) => e.name).slice(0, 500);
+    const now = Date.now();
+    const changes = [];
+    for (const name of names) {
+      if (only && name.toLowerCase() !== only.syncFile.toLowerCase()) continue;
+      let lists;
+      try { lists = readCsv(path.join(dir, name)); } catch (e) { changes.push({ name, error: String(e.message) }); continue; }
+      for (const l of lists) {
+        const key = 'csv:' + l.name.toLowerCase();
+        let p = store.state.playlists.find((x) => x.sourceKey === key);
+        const c = { name: l.name, isNew: !p, added: l.total, removed: [] };
+        if (!p) { p = newPlaylist(l.name, l.trackIds, key, now); store.state.csvRows[p.id] = l.rows; } else {
+          if (!store.state.csvRows[p.id]) p.trackIds = []; // imported before rows were saved: rebuild from the CSV
+          const d = diffRows(rowsOf(p), l.rows);
+          store.state.csvRows[p.id] = d.rows;
+          for (const i of d.insert) p.trackIds.splice(atOf(p, i), 0, d.rows[i].trackId);
+          if (d.insert.length) p.updatedAt = now;
+          c.added = d.added;
+          c.removed = d.removed.filter((r) => r.trackId && p.trackIds.includes(r.trackId)).map((r) => ({ trackId: r.trackId, title: r.title, artist: r.artist }));
+        }
+        c.id = p.id;
+        c.queued = store.state.folders.length ? queueMissing([p.id]) : 0;
+        p.syncFile = name; p.syncGone = false; p.checkedAt = now;
+        p.syncNote = c.isNew ? 'New playlist' : c.added || c.removed.length ? `${c.added} new · ${c.removed.length} removed` : 'Up to date';
+        if (c.isNew || c.added || c.removed.length || c.queued) changes.push(c);
+      }
+    }
+    const have = new Set(names.map((n) => n.toLowerCase()));
+    for (const p of only ? [only] : store.state.playlists) {
+      if (!p.syncFile || have.has(p.syncFile.toLowerCase())) continue;
+      if (!p.syncGone) changes.push({ id: p.id, name: p.name, gone: true });
+      Object.assign(p, { syncGone: true, syncNote: 'CSV removed', checkedAt: now });
+    }
+    store.state.lastSyncAt = now;
+    store.save();
+    return { changes, ...syncOpts(), ...store.lite() };
+  }
+  // Startup and timer checks: report to the window only when something happened.
+  const autoCheck = () => {
+    try { const r = checkSync(); if (r.changes.length) send('sync-result', r); } catch { /* folder missing: try again next time */ }
+  };
+  let syncTimer = null;
+  const armSync = () => { clearInterval(syncTimer); const hrs = store.state.sync.everyHours; syncTimer = hrs ? setInterval(autoCheck, hrs * 3600e3) : null; };
+  armSync();
+
+  h('chooseSyncDir', async () => {
+    const r = await dialog.showOpenDialog(getWin(), { properties: ['openDirectory'], title: 'Choose the folder with your playlist CSVs' });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    store.state.syncDir = r.filePaths[0];
+    return checkSync();
+  });
+  h('checkSync', (id) => { if (id != null && !isStr(id)) throw new Error('Playlist not found'); return checkSync(id || null); });
+  h('setSyncOptions', (o) => {
+    if (!o || typeof o.onStart !== 'boolean' || ![0, 1, 6, 24].includes(o.everyHours)) throw new Error('Bad sync options');
+    store.state.sync = { onStart: o.onStart, everyHours: o.everyHours };
+    store.save();
+    armSync();
+    return syncOpts();
+  });
+  // items: [{playlistId, trackId}] the user ticked in the changes dialog; one entry of that song leaves the playlist.
+  h('removeSyncedSongs', (items) => {
+    if (!Array.isArray(items) || items.length > 10000) throw new Error('Bad list');
+    for (const it of items) {
+      const p = it && PL_ID.test(it.playlistId) && findPl(it.playlistId);
+      const i = p && isStr(it.trackId) ? p.trackIds.indexOf(it.trackId) : -1;
+      if (i >= 0) { p.trackIds.splice(i, 1); p.updatedAt = Date.now(); }
+    }
+    store.save();
+    return store.lite();
   });
 
   h('createPlaylist', (name) => {
@@ -245,6 +344,7 @@ function register({ store, getWin }) {
   h('deletePlaylist', (id) => {
     const p = playlist(id);
     rmImage(p);
+    delete store.state.csvRows[p.id];
     store.state.playlists = store.state.playlists.filter((x) => x !== p);
     store.save();
     return store.lite();
@@ -308,7 +408,7 @@ function register({ store, getWin }) {
     return { trackId, plays: t.plays, recent: store.state.recent };
   });
 
-  return { runScan, send };
+  return { runScan, send, startSync: () => { if (store.state.sync.onStart) autoCheck(); } };
 }
 
 module.exports = { register };

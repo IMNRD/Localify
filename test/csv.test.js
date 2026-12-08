@@ -24,7 +24,7 @@ const [mix, other] = matchCsv(rows, tracks, 'file');
 assert.strictEqual(mix.name, 'Mix');
 assert.deepStrictEqual(mix.trackIds, ['a1', 'a2', 'l1', 'c1'], 'artist decides, album breaks ties, accents/case/suffixes ignored');
 assert.deepStrictEqual(mix.missing, [{ title: 'Hello', artist: 'Nobody', album: '', index: 3 }, { title: 'Gone', artist: 'Ghost', album: '', index: 5 }], 'wrong artist and unavailable tracks are missing, with their row position');
-assert.deepStrictEqual(mix.slots.map((x) => x.index), [0, 1, 2, 4], 'matched rows keep their position');
+assert.deepStrictEqual(mix.rows.map((x) => x.trackId), ['a1', 'a2', 'l1', null, 'c1', null], 'every row in CSV order with its track');
 assert.strictEqual(mix.total, 6);
 assert.deepStrictEqual([other.trackIds, other.total], [['f1'], 1], 'one shared artist is enough; rows without a title are skipped');
 
@@ -35,4 +35,14 @@ const two = matchCsv(parseCsv('Track name,Artist name,Playlist name\nHello,Adele
 assert.deepStrictEqual(two.map((l) => [l.name, l.trackIds]), [['B', ['a1', 'l1']], ['A', ['c1']]], 'grouped by name, case-insensitive, first-seen order');
 assert.throws(() => matchCsv(parseCsv('Name,Album\nx,y'), tracks, 'f'), /Track name/);
 assert.throws(() => matchCsv(parseCsv('Title,Artist,Playlist\n' + Array.from({ length: 201 }, (_, i) => `t,a,p${i}`).join('\n')), tracks, 'f'), /200/);
+
+// diff between two exports of a playlist
+const { diffRows } = require('../src/main/csv');
+const row = (title, artist, trackId = null) => ({ title, artist, album: '', trackId });
+const d = diffRows([row('A', 'X', 't1'), row('B', 'X', null), row('C', 'X', 't3'), row('C', 'X', 't4')],
+  [row('C (Remastered)', 'x', 'zz'), row('New', 'Y', 't9'), row('B', 'X', 't2'), row('Unmatched', 'Z')]);
+assert.deepStrictEqual(d.rows.map((r) => r.trackId), ['t3', 't9', 't2', null], 'kept rows keep their old track; new matches fill gaps');
+assert.strictEqual(d.added, 2, 'New and Unmatched are new rows');
+assert.deepStrictEqual(d.insert, [1, 2], 'insert the new match and the row that only now has a track');
+assert.deepStrictEqual(d.removed.map((r) => r.trackId), ['t1', 't4'], 'A and the second C are gone');
 console.log('csv import tests passed');
