@@ -35,11 +35,21 @@ Spotify API/login, fetching CSVs automatically, reordering to match Spotify, a f
 ## Rubric
 | # | Item | Criterion | Check type | Check | Result |
 |---|---|---|---|---|---|
-| 1 | I4 | Diff keeps kept rows' tracks, finds added/removed, ignores suffix/case | test | `test/csv.test.js › diff` |  |
-| 2 | I3/I4 | `npm test` passes | command | `npm test` → exit 0 |  |
-| 3 | I3 | Choosing a sync folder with two CSVs and checking creates two playlists and queues the unmatched songs | test | `test/smoke.js › sync …` |  |
-| 4 | I4 | Editing a CSV and checking that playlist shows the changes dialog; ticked removals go, unticked stay; added songs land at their position | test | `test/smoke.js › sync …` |  |
-| 5 | I4 | Deleting a CSV marks the playlist "CSV removed"; it stays | test | `test/smoke.js › sync …` |  |
-| 6 | I4 | Toggles persist; both default off | test | `test/smoke.js › sync …` |  |
-| 7 | I3/I4 | No regressions | command | smoke → 0 failed |  |
-| 8 | I3 | Real Exportify export syncs on Windows | manual | Export All on exportify.app → unzip into a folder → Settings → Playlist sync → Choose folder → Check all now |  |
+| 1 | I4 | Diff keeps kept rows' tracks, finds added/removed, ignores suffix/case | test | `test/csv.test.js › diff` | PASS |
+| 2 | I3/I4 | `npm test` passes | command | `npm test` → exit 0 | PASS |
+| 3 | I3 | Choosing a sync folder with two CSVs and checking creates two playlists and queues the unmatched songs | test | `test/smoke.js › sync …` | PASS |
+| 4 | I4 | Editing a CSV and checking that playlist shows the changes dialog; ticked removals go, unticked stay; added songs land at their position | test | `test/smoke.js › sync …` | PASS |
+| 5 | I4 | Deleting a CSV marks the playlist "CSV removed"; it stays | test | `test/smoke.js › sync …` | PASS |
+| 6 | I4 | Toggles persist; both default off | test | `test/smoke.js › sync …` | PASS |
+| 7 | I3/I4 | No regressions | command | smoke → 0 failed | PASS (75 passed, 0 failed) |
+| 8 | I3 | Real Exportify export syncs on Windows | manual | Export All on exportify.app → unzip into a folder → Settings → Playlist sync → Choose folder → Check all now | MANUAL (needs a real Exportify export on Windows) |
+
+## Build notes
+- Smoke screenshots `14a-sync-settings`, `14b-sync-changes` and `14c-sync-playlist` match mockups E, F and G.
+- The I2 in-memory `csvSlots`/`lastMissing` are gone: positions come from the saved CSV rows, and a finished download fills every row of that song still waiting.
+- The Settings import text said "Nothing is downloaded" (stale since I2); now "then offers to download the rest".
+
+## Open risks
+- A startup or timer check that finds changes opens the dialog and replaces any dialog already open.
+- A playlist imported on CSV_Loader/CSV_Downloader (no saved rows) is rebuilt from the CSV on its first sync check, so songs added to it by hand are dropped from it once.
+- Spotify reorders are not mirrored.
