@@ -34,12 +34,13 @@ Audit findings 5–10 (duplicate downloads, id validation, cover extension, snap
 ## Rubric
 | # | Item | Criterion | Check type | Check | Result |
 |---|---|---|---|---|---|
-| 1 | I1 | Stale `dl1.*` files in tmpDir are gone after `createQueue` | test | `test/downloader.test.js` › stale temp files removed | |
-| 2 | I2 | Drive root `D:\` contains `D:\Music\a.mp3` (win32 paths) | test | `test/folders.test.js` › drive root | |
-| 3 | I2 | Subfolders of a root folder that ends in a separator are offered as groups | test | `test/folders.test.js` › drive root groups | |
-| 4 | I3 | A track whose file exists but was not walked stays available after scan; a deleted file becomes unavailable | test | `test/scanner.test.js` › unseen but existing | |
-| 5 | I4 | No `scanning:false` is sent while a follow-up scan is queued | manual | 1. Add a large folder 2. While scanning, add a second folder with subfolders 3. The subfolder-playlist offer appears after the scan bar disappears | |
-| 6 | all | No regressions | command | `npm test` passes; smoke test → `71 passed, 0 failed` | |
+| 1 | I1 | Stale `dl1.*` files in tmpDir are gone after `createQueue` | test | `test/downloader.test.js` › stale temp files removed | PASS (failed before fix) |
+| 2 | I2 | A root folder (`/` here, `D:\` on Windows) contains `<root>/Music/a.mp3` | test | `test/folders.test.js` › drive root; win32 logic also checked once with `path.win32` | PASS (failed before fix) |
+| 3 | I2 | Subfolders of a root folder that ends in a separator are offered as groups | test | `test/folders.test.js` › subfolders of a root folder | PASS |
+| 4 | I3 | A track whose file exists but was not walked stays available after scan; a deleted file becomes unavailable | test | `test/scanner.test.js` › unseen but existing + existing missing-file check | PASS (failed before fix) |
+| 5 | I4 | No `scanning:false` is sent while a follow-up scan is queued | test | `test/smoke.js` › a scan queued behind another reports "done" once (changed from manual: deterministic) | PASS (failed before fix) |
+| 6 | all | No regressions | command | `npm test` passes; smoke test → `72 passed, 0 failed` (71 + new I4 check) | PASS |
 
 ## Open risks
+- I4: the race only occurs when a folder is added after the scan's walk phase (`scan` iterates the live folder list). The smoke test checks the root cause (one "done" per queued scan) rather than timing the race.
 - Windows behaviour is untested here; I2's win32 check uses `path.win32` on Linux.
