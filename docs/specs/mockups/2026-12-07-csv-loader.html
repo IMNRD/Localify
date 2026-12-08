@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — CSV loader (I1)</title>
+<style>
+/* Tokens and component rules copied from src/renderer/styles.css */
+:root{--bg:#0b0b0c;--panel:#121214;--panel-2:#1a1a1d;--hover:#242428;--line:#2a2a2f;--text:#f4f4f5;--sub:#a1a1aa;--accent:#34e07a;--accent-ink:#04210f;--danger:#ff6b6b;--radius:10px;--radius-sm:6px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.muted{color:var(--sub)}.small{font-size:12px}.grow{flex:1}
+.panel{background:var(--panel);border-radius:var(--radius);padding:8px 24px 40px}
+h1.page{font-size:32px;font-weight:800;margin:16px 0 8px}
+section{margin-top:24px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}.sh h2{font-size:20px;font-weight:800}
+.actions{display:flex;align-items:center;gap:16px;padding:20px 0 8px}
+.primary{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:10px 24px;font-weight:700}
+.ghost{border:1px solid #4a4a54;border-radius:999px;padding:8px 20px;font-weight:700}
+.frow{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel-2);border-radius:var(--radius-sm);margin-bottom:8px}
+.fpath{flex:1}
+.dlg{width:min(620px,92vw);background:var(--panel-2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);align-self:start}
+.dlg h2{font-size:22px;font-weight:800}
+.dactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dactions .primary{padding:8px 16px}
+.fgl{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.fg{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--radius-sm)}
+.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc{font-size:12px}
+/* mockup-only */
+.tag{display:inline-block;background:#ffd84d;color:#000;font-weight:800;font-size:11px;padding:2px 6px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.new{outline:2px dashed #ffd84d;outline-offset:6px;border-radius:4px}
+.cap{grid-column:1/-1;color:var(--sub)}
+details summary{cursor:pointer}
+details ul{margin:6px 0 4px 18px;color:var(--sub);font-size:13px}
+</style></head><body>
+<p class="cap">Mockup for I1. Left: the Settings view with the new section (dashed outline). Right: the summary dialog shown after a CSV is imported. All data is placeholder.</p>
+
+<div class="panel">
+  <h1 class="page">Settings</h1>
+  <section><div class="sh"><h2>Music folders</h2></div>
+    <div class="frow"><span>📁</span><span class="fpath">D:\Music</span><button class="ghost">Remove</button></div>
+    <div class="actions"><button class="primary">Add music folder</button><button class="ghost">Rescan</button><button class="ghost">Playlists from folders…</button></div>
+  </section>
+  <section class="new"><div class="sh"><h2>Import playlists<span class="tag">I1</span></h2></div>
+    <p class="muted">Load a playlist exported as a CSV file (for example from TuneMyMusic). Localify matches each song to music already in your library. Nothing is downloaded.</p>
+    <div class="actions"><button class="ghost">Import from CSV…</button></div>
+  </section>
+  <section><div class="sh"><h2>Video folders</h2></div>
+    <p class="muted">No folders yet.</p>
+  </section>
+</div>
+
+<div class="dlg" role="dialog">
+  <h2>Playlists imported<span class="tag">I1</span></h2>
+  <p class="muted">Created 2 playlists and updated 1 from <b>my_playlists.csv</b>. 7 songs weren't found in your library.</p>
+  <div class="fgl">
+    <div class="fg"><span class="fn">Road Trip <span class="muted small">· new</span></span><span class="muted fc">18 of 20 songs</span></div>
+    <details class="fg" style="display:block"><summary class="muted small">2 not found</summary><ul><li>Song Title A — Artist One</li><li>Song Title B — Artist Two, Artist Three</li></ul></details>
+    <div class="fg"><span class="fn">Chill Evenings <span class="muted small">· updated</span></span><span class="muted fc">40 of 45 songs</span></div>
+    <details class="fg" style="display:block"><summary class="muted small">5 not found</summary><ul><li>Song Title C — Artist Four</li><li>…</li></ul></details>
+    <div class="fg"><span class="fn">Workout <span class="muted small">· new</span></span><span class="muted fc">12 of 12 songs</span></div>
+  </div>
+  <div class="dactions"><span class="grow"></span><button class="primary">Done</button></div>
+</div>
+</body></html>

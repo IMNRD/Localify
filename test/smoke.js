@@ -255,6 +255,53 @@ app.whenReady().then(async () => {
     assert.strictEqual(await js(`window.api.getFolderGroups('/etc').then(()=>'ok').catch(()=>'rejected')`), 'rejected');
   });
 
+  // playlists from a CSV export
+  const csv = path.join(root, 'export.csv');
+  const importCsv = async (file) => {
+    nextDialog = { canceled: false, filePaths: [file] };
+    await js(`document.querySelector('[data-go=settings]').click()`); await sleep(150);
+    await js(`document.querySelector('[data-act=importcsv]').click()`);
+    for (let i = 0; i < 20 && (await js(`document.querySelector('#modal').hidden`)); i++) await sleep(150);
+  };
+  const plTitles = (name) => js(`(L.S.playlists.find(p=>p.name===${JSON.stringify(name)})?.trackIds||[]).map(id=>L.S.tracks.get(id).title)`);
+  await check('CSV import creates playlists from matched songs and lists the rest', async () => {
+    fs.writeFileSync(csv, '﻿Track name,Artist name,Album,Playlist name\r\n"Midnight Drive Song 2",Neon Harbor,Midnight Drive,CSV Mix\r\n' +
+      'cafe sessions song 1 (feat. Someone),"Beyonce, Someone",,CSV Mix\r\nNot Here,Nobody,,CSV Mix\r\n<b>x</b>,<i>y</i>,,CSV Mix\r\nFolder Song 3,Folder Artist,,Folder Picks\r\n');
+    await importCsv(csv);
+    await shot('13b-csv-import');
+    const t = await js(`document.querySelector('#modal').innerText`);
+    assert.ok(t.includes('Playlists imported') && t.includes('Created 2 playlists') && t.includes('2 of 4 songs') && t.includes('1 of 1 song'), t);
+    assert.ok((await js(`document.querySelector('#modal .csvmiss').textContent`)).includes('<b>x</b> — <i>y</i>'), 'missing songs shown as text');
+    assert.deepStrictEqual(await plTitles('CSV Mix'), ['Midnight Drive Song 2', 'Café Sessions Song 1']);
+    assert.deepStrictEqual(await plTitles('Folder Picks'), ['Folder Song 3']);
+    await js(`document.querySelector('[data-act=modal-close]').click()`); await sleep(150);
+    assert.ok((await js(`document.querySelector('#liblist').innerText`)).includes('CSV Mix'));
+  });
+  await check('re-importing updates the same playlist, even after a rename', async () => {
+    const id = await js(`L.S.playlists.find(p=>p.name==='CSV Mix').id`);
+    await js(`window.api.updatePlaylist('${id}', {name:'Renamed Mix'}).then(L.mergeLite)`);
+    const n = await js('L.S.playlists.length');
+    fs.writeFileSync(csv, 'Track name;Artist name;Playlist name\nSlow Bloom Song 1;Aria Vale;csv mix\n');
+    await importCsv(csv);
+    assert.ok((await js(`document.querySelector('#modal').innerText`)).includes('Updated 1 playlist'));
+    assert.strictEqual(await js('L.S.playlists.length'), n);
+    assert.deepStrictEqual(await plTitles('Renamed Mix'), ['Slow Bloom Song 1']);
+    await js(`document.querySelector('[data-act=modal-close]').click()`); await sleep(150);
+  });
+  await check('bad CSV, wrong file type or a cancelled dialog changes nothing', async () => {
+    const n = await js('L.S.playlists.length');
+    const bad = path.join(root, 'bad.csv'); fs.writeFileSync(bad, 'Name,Album\nx,y\n');
+    nextDialog = { canceled: false, filePaths: [bad] };
+    assert.ok((await js(`window.api.importCsv().then(()=>'ok').catch(e=>e.message)`)).includes('Track name'));
+    nextDialog = { canceled: false, filePaths: [fake] };
+    assert.ok((await js(`window.api.importCsv().then(()=>'ok').catch(e=>e.message)`)).includes('.csv'));
+    await importCsv(fake); await sleep(200);
+    assert.ok((await js(`document.querySelector('#toast').innerText`)).startsWith('Please choose a .csv file'));
+    nextDialog = { canceled: true, filePaths: [] };
+    assert.strictEqual(await js(`window.api.importCsv().then(r=>r.canceled)`), true);
+    assert.strictEqual(await js('L.S.playlists.length'), n);
+  });
+
   // layout + videos
   await check('sidebar has Home/Search/Music/Videos, no Songs; gear is in the top bar', async () => {
     assert.deepStrictEqual(await js('[...document.querySelectorAll(".nav [data-go]")].map(b=>b.dataset.go)'), ['home', 'search', 'music', 'videos']);
