@@ -33,11 +33,15 @@ const outDir = path.join(root, 'music', 'Localify Downloads');
   const finished = [];
   let done;
   const idle = new Promise((r) => { done = r; });
+  // files left by a killed earlier session would be resumed or reused by yt-dlp (job ids restart at 1)
+  fs.mkdirSync(path.join(root, 'tmp'), { recursive: true });
+  for (const f of ['dl1.m4a', 'dl1.m4a.part', 'dl2.webp']) fs.writeFileSync(path.join(root, 'tmp', f), 'stale');
   const q = createQueue({
     tools: { ytdlp: fake, ffmpeg: 'ffmpeg' }, tmpDir: path.join(root, 'tmp'),
     onChange: () => { const s = q.state(); if (s.jobs.length && s.jobs.every((j) => j.status === 'done' || j.status === 'failed')) done(); },
     onFinished: async (j, file) => { finished.push([j.title, file]); },
   });
+  assert.ok(!fs.existsSync(path.join(root, 'tmp')), 'stale temp files from an earlier session are removed');
   const item = (title, index) => ({ title, artist: 'Some Artist', album: 'Some Album', playlistId: 'p000000000001', index, outDir });
   q.add([item('Hello', 0), item('Hello', 1), item('nomatch song', 2), item('Bad/Name: "x"', 3)]);
   await idle;

@@ -31,6 +31,8 @@ const lastLine = (s) => (String(s).trim().split(/\r?\n/).pop() || '').replace(/^
 function createQueue({ tools, tmpDir, env = process.env, jsRuntime, onChange = () => {}, onFinished = async () => {} }) {
   let jobs = [], seq = 0, paused = false, running = 0;
   const times = [], taken = new Set();
+  // Job ids restart at 1 each run, and yt-dlp resumes or reuses files it finds, so leftovers from a killed run must go.
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 
   function exec(j, cmd, args, onLine) {
     return new Promise((resolve, reject) => {
