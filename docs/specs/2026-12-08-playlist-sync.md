@@ -49,6 +49,8 @@ Spotify API/login, fetching CSVs automatically, reordering to match Spotify, a f
 - The I2 in-memory `csvSlots`/`lastMissing` are gone: positions come from the saved CSV rows, and a finished download fills every row of that song still waiting.
 - The Settings import text said "Nothing is downloaded" (stale since I2); now "then offers to download the rest".
 
+- Review fixes: Exportify file names (`road_trip.csv`) become "Road Trip"; row keys are saved and the title index is reused (one download update for a 1,000-row playlist: 514 ms → 17 ms); songs queued again after a restart give a toast instead of the dialog; automatic-check errors are logged; removing a duplicate song removes the last copy. Smoke still 75/75, now with Exportify file names and headers.
+
 ## Open risks
 - A startup or timer check that finds changes opens the dialog and replaces any dialog already open.
 - A playlist imported on CSV_Loader/CSV_Downloader (no saved rows) is rebuilt from the CSV on its first sync check, so songs added to it by hand are dropped from it once.

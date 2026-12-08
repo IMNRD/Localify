@@ -45,4 +45,12 @@ assert.deepStrictEqual(d.rows.map((r) => r.trackId), ['t3', 't9', 't2', null], '
 assert.strictEqual(d.added, 2, 'New and Unmatched are new rows');
 assert.deepStrictEqual(d.insert, [1, 2], 'insert the new match and the row that only now has a track');
 assert.deepStrictEqual(d.removed.map((r) => r.trackId), ['t1', 't4'], 'A and the second C are gone');
+
+// Exportify file names, saved row keys, title index reuse
+const { nameFromFile, rowKey } = require('../src/main/csv');
+assert.strictEqual(nameFromFile('road_trip'), 'Road Trip');
+assert.strictEqual(nameFromFile('rock_&_roll_(1)'), 'Rock & Roll (1)');
+assert.strictEqual(nameFromFile('élan_vital'), 'Élan Vital');
+assert.strictEqual(mix.rows[0].key, rowKey({ title: 'HELLO', artist: 'Adele' }), 'rows carry their key');
+assert.deepStrictEqual(matchCsv(rows, tracks, 'file')[0].trackIds, mix.trackIds, 'same result when the title index is reused');
 console.log('csv import tests passed');

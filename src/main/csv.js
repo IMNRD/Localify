@@ -45,11 +45,10 @@ const cut = (s, n) => String(s || '').trim().slice(0, n);
 // rows: output of parseCsv (first row = header). tracks: library tracks. fallbackName: used when there is no playlist column.
 // Returns [{name, total, trackIds, rows:[{title, artist, album, trackId|null}], missing:[{title, artist, album, index}]}]
 // in first-seen order; index = the row's position within its playlist, so downloads can be put back in CSV order.
-function matchCsv(rows, tracks, fallbackName) {
-  const header = (rows[0] || []).map((h) => plain(h).replace(/[^a-z]/g, ''));
-  const col = Object.fromEntries(Object.entries(HEADERS).map(([k, names]) => [k, header.findIndex((h) => names.includes(h))]));
-  if (col.title < 0 || col.artist < 0) throw new Error('This CSV needs "Track name" and "Artist name" columns');
-
+// The title index is built once per tracks array, so checking many CSVs against one library stays fast.
+const titleIndex = new WeakMap();
+function byTitleOf(tracks) {
+  if (titleIndex.has(tracks)) return titleIndex.get(tracks);
   const byTitle = new Map();
   for (const t of tracks) {
     if (!t.available) continue;
@@ -57,6 +56,16 @@ function matchCsv(rows, tracks, fallbackName) {
     if (!byTitle.has(k)) byTitle.set(k, []);
     byTitle.get(k).push(t);
   }
+  titleIndex.set(tracks, byTitle);
+  return byTitle;
+}
+
+function matchCsv(rows, tracks, fallbackName) {
+  const header = (rows[0] || []).map((h) => plain(h).replace(/[^a-z]/g, ''));
+  const col = Object.fromEntries(Object.entries(HEADERS).map(([k, names]) => [k, header.findIndex((h) => names.includes(h))]));
+  if (col.title < 0 || col.artist < 0) throw new Error('This CSV needs "Track name" and "Artist name" columns');
+
+  const byTitle = byTitleOf(tracks);
 
   const lists = new Map();
   for (const r of rows.slice(1)) {
@@ -75,14 +84,17 @@ function matchCsv(rows, tracks, fallbackName) {
     const album = plainWords(albumRaw);
     const hits = (byTitle.get(cleanTitle(title)) || []).filter((t) => artists(`${t.artist},${t.albumArtist || ''}`).some((a) => want.has(a)));
     const hit = hits.find((t) => album && plainWords(t.album) === album) || hits[0];
-    l.rows.push({ title, artist, album: albumRaw, trackId: hit ? hit.id : null });
+    l.rows.push({ title, artist, album: albumRaw, trackId: hit ? hit.id : null, key: rowKey({ title, artist }) });
     if (hit) l.trackIds.push(hit.id); else l.missing.push({ title, artist, album: albumRaw, index });
   }
   return [...lists.values()];
 }
 
-// Same song = same cleaned title + artist text.
-const rowKey = (r) => cleanTitle(r.title) + '|' + plainWords(r.artist);
+// Same song = same cleaned title + artist text. Rows from matchCsv carry it as `key` so it isn't recomputed.
+function rowKey(r) { return r.key || cleanTitle(r.title) + '|' + plainWords(r.artist); }
+
+// Exportify names files like "road_trip.csv": turn that back into "Road Trip".
+const nameFromFile = (s) => s.replace(/_+/g, ' ').trim().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 // Compares the rows seen last time with a new export of the same playlist. Rows that stayed keep the track they
 // already had (e.g. a downloaded song). Returns the new rows, how many rows are new, which rows now have a track
@@ -102,4 +114,4 @@ function diffRows(old, next) {
   return { rows, added, insert, removed: [...pool.values()].flat() };
 }
 
-module.exports = { parseCsv, matchCsv, cleanTitle, plainWords, rowKey, diffRows };
+module.exports = { parseCsv, matchCsv, cleanTitle, plainWords, rowKey, diffRows, nameFromFile };

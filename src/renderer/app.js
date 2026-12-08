@@ -527,7 +527,7 @@
 
   function showSyncChanges(r, manual) {
     const ch = r.changes;
-    if (!ch.length) return manual && toast('Everything is up to date');
+    if (!ch.length) return r.queued ? toast(`Downloading ${plural(r.queued, 'song')}`) : manual && toast('Everything is up to date');
     const removed = ch.some((c) => c.removed?.length);
     const dlNote = (c) => (c.queued ? ` · ${plural(c.queued, 'song')} to download` : '');
     showModal(`<h2>Playlists changed</h2><p class="muted">${plural(ch.length, 'playlist')} in your sync folder changed since the last check.</p>

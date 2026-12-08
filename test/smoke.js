@@ -354,14 +354,14 @@ app.whenReady().then(async () => {
   // playlist sync from a folder of Exportify-style CSVs
   const syncDir = path.join(root, 'sync');
   fs.mkdirSync(syncDir);
-  const H = 'Track URI,Track Name,Artist Name(s),Album Name\n';
+  const H = 'Track URI,Track Name,Artist URI(s),Artist Name(s),Album URI,Album Name,Album Artist Name(s)\n'; // Exportify headers
   const waitModal = async () => { for (let i = 0; i < 30 && (await js(`document.querySelector('#modal').hidden`)); i++) await sleep(150); };
   const modalText = () => js(`document.querySelector('#modal').innerText`);
   const closeDlg = async () => { await js(`document.querySelector('#modal [data-act=modal-close]').click()`); await sleep(150); };
   await check('sync: toggles start off; choosing a folder makes a playlist per CSV and queues unmatched songs', async () => {
     assert.deepStrictEqual(await js('window.api.getState().then(s=>s.sync)'), { onStart: false, everyHours: 0 });
-    fs.writeFileSync(path.join(syncDir, 'Road Trip.csv'), H + 'x,Paper Planets Song 1,Neon Harbor,\nx,Paper Planets Song 2,Neon Harbor,\nx,Paper Planets Song 3,Neon Harbor,\nx,Slow Bloom Song 3,Aria Vale,\n');
-    fs.writeFileSync(path.join(syncDir, 'Old Mix.csv'), H + 'x,Slow Bloom Song 4,Aria Vale,\nx,Sync New Song,Sync Artist,Sync Album\n');
+    fs.writeFileSync(path.join(syncDir, 'road_trip.csv'), H + 'x,Paper Planets Song 1,y,Neon Harbor,y,,\nx,Paper Planets Song 2,y,Neon Harbor,y,,\nx,Paper Planets Song 3,y,Neon Harbor,y,,\nx,Slow Bloom Song 3,y,Aria Vale,y,,\n');
+    fs.writeFileSync(path.join(syncDir, 'old_mix.csv'), H + 'x,Slow Bloom Song 4,y,Aria Vale,y,,\nx,Sync New Song,y,Sync Artist,y,Sync Album,\n');
     fs.writeFileSync(path.join(syncDir, 'notes.txt'), 'ignored');
     await js(`document.querySelector('[data-go=settings]').click()`); await sleep(150);
     nextDialog = { canceled: false, filePaths: [syncDir] };
@@ -379,10 +379,10 @@ app.whenReady().then(async () => {
     await shot('14a-sync-settings');
   });
   await check('sync: checking one playlist adds new songs in place and asks before removing; unticked songs stay', async () => {
-    fs.writeFileSync(path.join(syncDir, 'Road Trip.csv'), H + 'x,Paper Planets Song 1,Neon Harbor,\nx,Midnight Drive Song 4,Neon Harbor,\nx,Slow Bloom Song 3,Aria Vale,\n');
+    fs.writeFileSync(path.join(syncDir, 'road_trip.csv'), H + 'x,Paper Planets Song 1,y,Neon Harbor,y,,\nx,Midnight Drive Song 4,y,Neon Harbor,y,,\nx,Slow Bloom Song 3,y,Aria Vale,y,,\n');
     const pid = await js(`L.S.playlists.find(p=>p.name==='Road Trip').id`);
     await js(`document.querySelector('[data-go="playlist:${pid}"]').click()`); await sleep(300);
-    assert.ok((await js(`document.querySelector('.synctag').innerText`)).includes('Synced from Road Trip.csv'));
+    assert.ok((await js(`document.querySelector('.synctag').innerText`)).includes('Synced from road_trip.csv'));
     await js(`document.querySelector('.synctag [data-act=synccheck]').click()`);
     await waitModal();
     const t = await modalText();
@@ -394,7 +394,7 @@ app.whenReady().then(async () => {
     await shot('14c-sync-playlist');
   });
   await check('sync: a deleted CSV marks the playlist "CSV removed" and keeps it; a clean check says up to date', async () => {
-    fs.rmSync(path.join(syncDir, 'Old Mix.csv'));
+    fs.rmSync(path.join(syncDir, 'old_mix.csv'));
     await js(`document.querySelector('[data-go=settings]').click()`); await sleep(150);
     await js(`document.querySelector('[data-act=synccheck]:not([data-arg])').click()`);
     await waitModal();
