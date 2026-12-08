@@ -63,6 +63,14 @@ const artDir = path.join(root, 'art');
   await scan(store, artDir);
   assert.strictEqual(T[trackId(B)].available, true, 'file that comes back is available again');
 
+  // a song indexed after the walk (a download finishing mid-scan) stays available: its file exists
+  const late = path.join(root, 'late.mp3');
+  fs.copyFileSync(A, late);
+  T[trackId(late)] = { ...T[trackId(A)], id: trackId(late), path: late, available: true };
+  await scan(store, artDir);
+  assert.strictEqual(T[trackId(late)].available, true, 'unseen but existing file stays available');
+  delete T[trackId(late)];
+
   // changed file is re-read and keeps addedAt/plays
   T[trackId(A)].plays = 7;
   const added = T[trackId(A)].addedAt;

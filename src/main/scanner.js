@@ -96,7 +96,8 @@ async function scan(store, artDir, onProgress = () => {}, onChunk = () => {}) {
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
 
-  for (const t of Object.values(store.state.tracks)) if (!seen.has(t.id)) t.available = false;
+  // existsSync: a download can add a file after the walk; it must not be marked missing.
+  for (const t of Object.values(store.state.tracks)) if (!seen.has(t.id) && !fs.existsSync(t.path)) t.available = false;
   store.state.lastScanAt = Date.now();
   store.save();
   onProgress({ done: unique.length, total: unique.length });
