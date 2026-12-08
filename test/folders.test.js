@@ -1,7 +1,7 @@
 // Pure logic test for "playlists from subfolders" (no ffmpeg/electron needed).
 const assert = require('assert');
 const path = require('path');
-const { computeGroups } = require('../src/main/folders');
+const { computeGroups, isUnder } = require('../src/main/folders');
 
 const root = path.resolve('/music');
 const t = (rel, o = {}) => { const p = path.join(root, rel); return { id: rel.replace(/\W/g, '_').slice(0, 16), path: p, available: true, trackNo: 0, discNo: 0, ...o }; };
@@ -33,4 +33,12 @@ state.folders = [root, other];
 state.tracks.z = { id: 'z', path: path.join(other, 'Sub', 'z.mp3'), available: true };
 assert.deepStrictEqual(computeGroups(state, other).map((x) => x.name), ['Sub']);
 assert.ok(!computeGroups(state, root).some((x) => x.name === 'Sub'));
+
+// a drive root ("D:\" on Windows, "/" here) already ends in a separator
+const top = path.parse(root).root;
+const deep = path.join(top, 'Music', 'a.mp3');
+assert.ok(isUnder(deep, top), 'file on a root folder is inside it');
+assert.ok(isUnder(top, top) && !isUnder(path.join(top, 'musicx', 'a.mp3'), path.join(top, 'music')));
+const rootState = { folders: [top], playlists: [], tracks: { r: { id: 'r', path: deep, available: true } } };
+assert.deepStrictEqual(computeGroups(rootState).map((x) => x.name), ['Music'], 'subfolders of a root folder are offered');
 console.log('folder grouping tests passed');

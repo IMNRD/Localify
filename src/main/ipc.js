@@ -5,7 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { scan, scanVideos, indexFile } = require('./scanner');
-const { computeGroups } = require('./folders');
+const { computeGroups, isUnder } = require('./folders');
 const { parseCsv, matchCsv } = require('./csv');
 const { createQueue } = require('./downloader');
 // Decodes any image Chromium can read (png/jpg/webp/gif, honours EXIF rotation) in a throw-away,
@@ -44,7 +44,6 @@ async function toSquareJpeg(file) {
 const isStr = (s, max = 200) => typeof s === 'string' && s.length <= max;
 const PL_ID = /^p[a-f0-9]{12}$/;
 const norm = (p) => path.resolve(p).toLowerCase();
-const isUnder = (p, folder) => { const n = norm(p), f = norm(folder); return n === f || n.startsWith(f + path.sep); };
 
 function register({ store, getWin }) {
   const send = (ch, data) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, data); };

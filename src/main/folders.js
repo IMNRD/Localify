@@ -3,6 +3,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const norm = (p) => path.resolve(p).toLowerCase();
+// p is folder itself or inside it. A drive root (D:\ or /) already ends in a separator.
+const isUnder = (p, folder) => { const n = norm(p), f = norm(folder); return n === f || n.startsWith(f.endsWith(path.sep) ? f : f + path.sep); };
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 // onlyRoot: limit to subfolders of one music folder (null = all). Folders that already
@@ -18,7 +20,7 @@ function computeGroups(state, onlyRoot = null) {
     const dir = path.dirname(t.path);
     const nd = norm(dir);
     if (allRoots.includes(nd)) continue; // sits directly in a music folder, not a subfolder
-    const root = roots.find((r) => nd.startsWith(norm(r) + path.sep));
+    const root = roots.find((r) => isUnder(dir, r));
     if (!root) continue;
     const key = crypto.createHash('sha1').update(nd).digest('hex').slice(0, 12);
     if (done.has(key)) continue;
@@ -38,4 +40,4 @@ function computeGroups(state, onlyRoot = null) {
   return list;
 }
 
-module.exports = { computeGroups };
+module.exports = { computeGroups, isUnder };
