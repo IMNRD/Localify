@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — playlist sync from an Exportify folder (I3, I4)</title>
+<style>
+/* Tokens and component rules copied from src/renderer/styles.css */
+:root{--bg:#0b0b0c;--panel:#121214;--panel-2:#1a1a1d;--hover:#242428;--line:#2a2a2f;--text:#f4f4f5;--sub:#a1a1aa;--accent:#34e07a;--accent-ink:#04210f;--danger:#ff6b6b;--radius:10px;--radius-sm:6px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:24px;display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:start}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.muted{color:var(--sub)}.small{font-size:12px}.grow{flex:1}
+.panel{background:var(--panel);border-radius:var(--radius);padding:8px 24px 32px}
+h1.page{font-size:32px;font-weight:800;margin:16px 0 8px}
+section{margin-top:24px}.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}.sh h2{font-size:20px;font-weight:800}
+.actions{display:flex;align-items:center;gap:16px;padding:16px 0 8px}
+.primary{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:8px 18px;font-weight:700}
+.ghost{border:1px solid #4a4a54;border-radius:999px;padding:6px 16px;font-weight:700}
+.frow{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel-2);border-radius:var(--radius-sm);margin-bottom:8px}
+.fpath{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlg{background:var(--panel-2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.dlg h2{font-size:22px;font-weight:800}
+.dactions{display:flex;gap:8px;align-items:center}
+.fg{display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:var(--radius-sm)}
+.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{display:flex;gap:24px;align-items:flex-end;padding:16px 0 8px}
+.hcover{width:120px;height:120px;border-radius:var(--radius-sm);background:linear-gradient(135deg,#7c3aed,#0ea5e9)}
+.htitle{font-size:40px;font-weight:800;line-height:1.1;margin:4px 0 8px}
+.hsub{color:var(--sub)}
+/* new */
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:10px 12px;background:var(--panel-2);border-radius:var(--radius-sm);margin-bottom:8px}
+.badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--hover);color:var(--sub);white-space:nowrap}
+.badge.new{background:rgba(52,224,122,.15);color:var(--accent)}.badge.warn{background:rgba(255,107,107,.15);color:var(--danger)}
+.toggle{display:flex;align-items:center;gap:12px;padding:8px 0}
+.sw{width:40px;height:22px;border-radius:999px;background:#4a4a54;position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.on{background:var(--accent)}.sw.on::after{left:21px}
+select{background:var(--hover);border-radius:var(--radius-sm);padding:4px 8px}
+.chg{border-top:1px solid var(--line);padding-top:12px}
+.chg h3{font-size:15px;font-weight:800;margin-bottom:6px}
+.add{color:var(--accent)}.rem{color:var(--danger)}
+.synctag{display:inline-flex;align-items:center;gap:8px;margin-top:4px}
+/* mockup-only */
+.tag{display:inline-block;background:#ffd84d;color:#000;font-weight:800;font-size:11px;padding:2px 6px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.new-o{outline:2px dashed #ffd84d;outline-offset:4px;border-radius:6px}
+.cap{grid-column:1/-1;color:var(--sub)}
+.lbl{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+</style></head><body>
+<p class="cap">Mockup for I3 (sync from an Exportify folder) and I4 (check for updates). <b>E</b>: new Settings section. <b>F</b>: what a check found, asking about removed songs. <b>G</b>: a synced playlist's header. Dashed outline = new. Placeholder data.</p>
+
+<div>
+  <p class="lbl">E · Settings</p>
+  <div class="panel">
+    <h1 class="page">Settings</h1>
+    <section class="new-o"><div class="sh"><h2>Playlist sync<span class="tag">I3</span></h2></div>
+      <p class="muted">Export your Spotify playlists with <b>exportify.app</b> (Export All, then unzip) into the folder below. Localify keeps a playlist for each CSV in it and downloads songs you don't have.</p>
+      <div class="frow" style="margin-top:12px"><span>📁</span><span class="fpath">D:\Music\Spotify exports</span><button class="ghost">Change…</button></div>
+
+      <div class="srow"><div><div>Road Trip</div><div class="muted small">20 songs · checked 2 hours ago</div></div><span class="badge new">3 new · 1 removed</span><button class="ghost">Check</button></div>
+      <div class="srow"><div><div>Chill Evenings</div><div class="muted small">45 songs · checked 2 hours ago</div></div><span class="badge">Up to date</span><button class="ghost">Check</button></div>
+      <div class="srow"><div><div>Workout</div><div class="muted small">New file · never checked</div></div><span class="badge new">New playlist</span><button class="ghost">Check</button></div>
+      <div class="srow"><div><div>Old Mix</div><div class="muted small">12 songs · checked yesterday</div></div><span class="badge warn">CSV removed</span><button class="ghost">Check</button></div>
+
+      <div class="actions"><button class="primary">Check all now</button><span class="muted small">Last checked today at 14:02</span></div>
+
+      <div class="new-o" style="margin-top:8px;padding:4px 0"><p class="lbl" style="margin:4px 0">Automatic checks <span class="tag">I4</span></p>
+        <div class="toggle"><span class="sw on"></span><span>Check when Localify starts</span></div>
+        <div class="toggle"><span class="sw"></span><span>Check every</span><select><option>1 hour</option><option selected>6 hours</option><option>24 hours</option></select><span class="muted small">while Localify is open</span></div>
+        <p class="muted small">Both start switched off (this example has startup checks turned on). New songs are matched to your library first; the rest are downloaded.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:24px">
+  <div>
+    <p class="lbl">F · After a check</p>
+    <div class="dlg new-o" role="dialog">
+      <h2>Playlists changed<span class="tag">I4</span></h2>
+      <p class="muted">2 playlists in your sync folder changed since the last check.</p>
+      <div class="chg">
+        <h3>Road Trip</h3>
+        <p class="add small">+ 3 songs added · 2 already in your library, 1 will be downloaded</p>
+        <p class="rem small" style="margin-top:6px">− 1 song removed on Spotify. Remove it here too?</p>
+        <label class="fg"><input type="checkbox" checked><span class="fn">Song Title K — Artist Eleven</span></label>
+      </div>
+      <div class="chg">
+        <h3>Old Mix</h3>
+        <p class="rem small">Its CSV is gone from the sync folder. The playlist stays in Localify; it just stops syncing.</p>
+      </div>
+      <p class="muted small">Removed songs stay in your library; only the playlist entry goes.</p>
+      <div class="dactions"><span class="grow"></span><button class="ghost">Keep all</button><button class="primary">Remove ticked songs</button></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="lbl">G · Synced playlist</p>
+    <div class="panel">
+      <div class="hero"><div class="hcover"></div><div>
+        <p class="small">Playlist</p><h1 class="htitle">Road Trip</h1>
+        <p class="hsub">20 songs, 1 hr 12 min</p>
+        <div class="synctag new-o"><span class="badge">⟳ Synced from Road Trip.csv · checked 2 hours ago</span><button class="ghost" style="padding:4px 12px;font-size:13px;white-space:nowrap">Check now</button><span class="tag">I4</span></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+</body></html>
