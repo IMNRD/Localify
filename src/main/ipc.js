@@ -62,10 +62,13 @@ function register({ store, getWin }) {
       await scanVideos(store);
     } finally {
       scanning = false;
-      send('scan-progress', { scanning: false });
+      const rerun = again;
+      again = false;
+      // "done" only when no follow-up scan is queued, or the renderer acts on a library that is not ready yet
+      if (!rerun) send('scan-progress', { scanning: false });
       send('state', store.snapshot());
+      if (rerun) runScan();
     }
-    if (again) { again = false; runScan(); }
   }
 
   const playlist = (id) => {

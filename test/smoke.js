@@ -227,6 +227,13 @@ app.whenReady().then(async () => {
     assert.strictEqual(await js('document.querySelector("[data-go=home]").classList.contains("active")'), true, 'navigated home');
   });
 
+  await check('a scan queued behind another reports "done" once, at the very end', async () => {
+    await js(`window._done = 0; window.api.onScanProgress((p) => { if (!p.scanning) window._done++; }); window.api.rescan(); window.api.rescan(); 0`);
+    for (let i = 0; i < 40 && (await js('window._done')) < 1; i++) await sleep(250);
+    await sleep(1500);
+    assert.strictEqual(await js('window._done'), 1);
+  });
+
   // playlists from subfolders
   await js(`document.querySelector('[data-go=settings]').click()`); await sleep(200);
   nextDialog = { canceled: false, filePaths: [music2] };
