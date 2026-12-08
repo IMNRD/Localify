@@ -23,7 +23,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((x) => x.trim()));
 }
 
-const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const words = (s) => s.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // "Song (feat. X) - Remastered 2011" -> "song"; falls back to the whole title if cleaning empties it.
 function cleanTitle(s) {
@@ -31,6 +31,7 @@ function cleanTitle(s) {
   const c = words(p.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').replace(/\s+(feat|ft)\.?\s.*$/, ''));
   return c || words(p);
 }
+const plainWords = (s) => words(plain(s));
 const artists = (s) => plain(s).split(/\s*(?:,|&|;|\/|\bfeat\.?\s|\bft\.?\s)\s*/).map(words).filter(Boolean);
 
 const HEADERS = {
@@ -42,7 +43,8 @@ const HEADERS = {
 const cut = (s, n) => String(s || '').trim().slice(0, n);
 
 // rows: output of parseCsv (first row = header). tracks: library tracks. fallbackName: used when there is no playlist column.
-// Returns [{name, total, trackIds, missing:[{title, artist}]}] in first-seen order.
+// Returns [{name, total, trackIds, slots:[{index, trackId}], missing:[{title, artist, album, index}]}] in first-seen order;
+// index = the row's position within its playlist, so downloads can be put back in CSV order.
 function matchCsv(rows, tracks, fallbackName) {
   const header = (rows[0] || []).map((h) => plain(h).replace(/[^a-z]/g, ''));
   const col = Object.fromEntries(Object.entries(HEADERS).map(([k, names]) => [k, header.findIndex((h) => names.includes(h))]));
@@ -64,17 +66,18 @@ function matchCsv(rows, tracks, fallbackName) {
     const key = name.toLowerCase();
     if (!lists.has(key)) {
       if (lists.size >= 200) throw new Error('This CSV has more than 200 playlists');
-      lists.set(key, { name, total: 0, trackIds: [], missing: [] });
+      lists.set(key, { name, total: 0, trackIds: [], slots: [], missing: [] });
     }
     const l = lists.get(key);
-    l.total++;
+    const index = l.total++;
     const want = new Set(artists(artist));
-    const album = col.album >= 0 ? words(plain(r[col.album])) : '';
+    const albumRaw = col.album >= 0 ? cut(r[col.album], 200) : '';
+    const album = plainWords(albumRaw);
     const hits = (byTitle.get(cleanTitle(title)) || []).filter((t) => artists(`${t.artist},${t.albumArtist || ''}`).some((a) => want.has(a)));
-    const hit = hits.find((t) => album && words(plain(t.album)) === album) || hits[0];
-    if (hit) l.trackIds.push(hit.id); else l.missing.push({ title, artist });
+    const hit = hits.find((t) => album && plainWords(t.album) === album) || hits[0];
+    if (hit) { l.trackIds.push(hit.id); l.slots.push({ index, trackId: hit.id }); } else l.missing.push({ title, artist, album: albumRaw, index });
   }
   return [...lists.values()];
 }
 
-module.exports = { parseCsv, matchCsv, cleanTitle };
+module.exports = { parseCsv, matchCsv, cleanTitle, plainWords };

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — download progress on Home and in the playlist (I2)</title>
+<style>
+/* Tokens and component rules copied from src/renderer/styles.css */
+:root{--bg:#0b0b0c;--panel:#121214;--panel-2:#1a1a1d;--hover:#242428;--line:#2a2a2f;--text:#f4f4f5;--sub:#a1a1aa;--accent:#34e07a;--accent-ink:#04210f;--danger:#ff6b6b;--radius:10px;--radius-sm:6px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.muted{color:var(--sub)}.small{font-size:12px}.grow{flex:1}
+.panel{background:var(--panel);border-radius:var(--radius);overflow:hidden}
+.topbar{height:64px;display:flex;align-items:center;gap:8px;padding:0 24px}
+.view{padding:8px 24px 32px}
+h1.page{font-size:32px;font-weight:800;margin:16px 0 8px}
+.sh h2{font-size:20px;font-weight:800;margin:24px 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{display:flex;align-items:center;gap:12px;height:64px;background:var(--panel-2);border-radius:var(--radius-sm);overflow:hidden}
+.tc{width:64px;height:64px;flex:none}.tname{font-weight:700}
+.hero{display:flex;gap:24px;align-items:flex-end;padding:24px 0 8px}
+.hcover{width:160px;height:160px;flex:none;border-radius:var(--radius-sm);background:linear-gradient(135deg,#7c3aed,#0ea5e9);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.htitle{font-size:44px;font-weight:800;line-height:1.1;margin:6px 0 8px;letter-spacing:-.02em}
+.hsub{color:var(--sub);font-size:14px}
+.thead,.row{display:grid;grid-template-columns:48px 6fr 4fr 88px;align-items:center;gap:8px;padding:0 12px}
+.thead{height:36px;border-bottom:1px solid var(--line);color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}
+.row{height:56px;border-radius:var(--radius-sm)}.row:hover{background:var(--panel-2)}
+.n{color:var(--sub);text-align:center}
+.tt{display:flex;align-items:center;gap:12px;min-width:0}.ra{width:40px;height:40px;border-radius:4px;flex:none}
+.t{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.a{font-size:14px;color:var(--sub)}
+.c-dur{color:var(--sub);text-align:right}
+/* new */
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.dlbanner{display:flex;align-items:center;gap:16px;padding:10px 14px;background:var(--panel-2);border-radius:var(--radius-sm);margin-top:8px;cursor:pointer}
+.dlbanner:hover{background:var(--hover)}.dlbanner .bar{flex:1}
+.edge{height:2px;background:var(--line)}.edge i{display:block;height:100%;width:22%;background:var(--accent)}
+.row.pending .t,.row.pending .a{color:#6b6b74}.row.pending .ra{background:var(--hover)!important}
+.st{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}.st .bar{flex:1;max-width:160px}
+.bad{color:var(--danger)}.link{font-weight:700;color:var(--text);text-decoration:underline;font-size:13px}
+/* mockup-only */
+.tag{display:inline-block;background:#ffd84d;color:#000;font-weight:800;font-size:11px;padding:2px 6px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.new{outline:2px dashed #ffd84d;outline-offset:3px;border-radius:6px}
+.cap{grid-column:1/-1;color:var(--sub)}
+.lbl{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+</style></head><body>
+<p class="cap">Mockup for I2, second part. <b>C</b>: Home while downloads run: a thin bar along the top edge plus a compact progress strip that opens Downloads. <b>D</b>: the playlist filling in: finished songs become normal rows, the rest stay as dimmed placeholders with their status. Dashed outline = new. Placeholder data.</p>
+
+<div>
+  <p class="lbl">C · Home</p>
+  <div class="panel">
+    <div class="topbar"><span class="muted">‹ ›</span><span class="grow"></span><span class="muted">⚙</span></div>
+    <div class="edge new"><i></i></div>
+    <div class="view">
+      <div class="dlbanner new">
+        <span style="font-weight:700;white-space:nowrap">Downloading 7 of 31</span>
+        <div class="bar"><i style="width:22%"></i></div>
+        <span class="muted small" style="white-space:nowrap">Road Trip · about 6 min left ›</span>
+        <span class="tag">I2</span>
+      </div>
+      <h1 class="page">Good evening</h1>
+      <div class="sh"><h2>Your top playlists</h2></div>
+      <div class="tiles">
+        <div class="tile"><div class="tc" style="background:linear-gradient(135deg,#7c3aed,#0ea5e9)"></div><span class="tname">Road Trip</span></div>
+        <div class="tile"><div class="tc" style="background:linear-gradient(135deg,#f43f5e,#f59e0b)"></div><span class="tname">Chill Evenings</span></div>
+        <div class="tile"><div class="tc" style="background:linear-gradient(135deg,#10b981,#0ea5e9)"></div><span class="tname">Workout</span></div>
+        <div class="tile"><div class="tc" style="background:linear-gradient(135deg,#a3a3a3,#525252)"></div><span class="tname">Liked Songs</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div>
+  <p class="lbl">D · Playlist being filled</p>
+  <div class="panel">
+    <div class="topbar"><span class="muted">‹ ›</span><span class="grow"></span><span class="muted">⚙</span></div>
+    <div class="edge"><i></i></div>
+    <div class="view">
+      <div class="hero"><div class="hcover"></div><div>
+        <p class="small">Playlist</p><h1 class="htitle">Road Trip</h1>
+        <p class="hsub new">7 of 20 songs · <span style="color:var(--accent)">downloading 13</span><span class="tag">I2</span></p></div></div>
+      <div class="thead"><span class="n">#</span><span>Title</span><span>Album</span><span style="text-align:right">Time</span></div>
+      <div class="row"><span class="n">1</span><div class="tt"><div class="ra" style="background:#0ea5e9"></div><div><div class="t">Song Title A</div><div class="a">Artist One</div></div></div><span class="a">Album One</span><span class="c-dur">3:41</span></div>
+      <div class="row"><span class="n">2</span><div class="tt"><div class="ra" style="background:#f59e0b"></div><div><div class="t">Song Title B</div><div class="a">Artist Two</div></div></div><span class="a">Album Two</span><span class="c-dur">4:02</span></div>
+      <div class="row pending new"><span class="n">3</span><div class="tt"><div class="ra"></div><div><div class="t">Song Title C</div><div class="a">Artist Three</div></div></div><span class="st bad">No good match · <button class="link">Retry</button></span><span></span></div>
+      <div class="row pending"><span class="n">4</span><div class="tt"><div class="ra"></div><div><div class="t">Song Title D</div><div class="a">Artist Four</div></div></div><span class="st"><span class="bar"><i style="width:64%"></i></span>64%</span><span></span></div>
+      <div class="row pending"><span class="n">5</span><div class="tt"><div class="ra"></div><div><div class="t">Song Title E</div><div class="a">Artist Five</div></div></div><span class="st">Converting…</span><span></span></div>
+      <div class="row pending"><span class="n">6</span><div class="tt"><div class="ra"></div><div><div class="t">Song Title F</div><div class="a">Artist Six</div></div></div><span class="st">Waiting</span><span></span></div>
+      <div class="row"><span class="n">7</span><div class="tt"><div class="ra" style="background:#f43f5e"></div><div><div class="t">Song Title G</div><div class="a">Artist Seven</div></div></div><span class="a">Album Seven</span><span class="c-dur">2:58</span></div>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -51,6 +51,24 @@ async function readTags(file, artDir) {
   return t;
 }
 
+// Adds or refreshes one audio file in the store; unchanged files (same mtime and size) are not re-read. Returns the track id.
+async function indexFile(store, artDir, file, now = Date.now()) {
+  const id = trackId(file);
+  const st = await fsp.stat(file);
+  const old = store.state.tracks[id];
+  if (old && old.mtimeMs === st.mtimeMs && old.size === st.size) {
+    old.available = true;
+  } else {
+    const tags = await readTags(file, artDir);
+    store.state.tracks[id] = {
+      id, path: file, ...tags,
+      addedAt: old?.addedAt || now, mtimeMs: st.mtimeMs, size: st.size,
+      available: true, plays: old?.plays || 0,
+    };
+  }
+  return id;
+}
+
 // onProgress({done,total}); onChunk() called every ~1000 files so the UI can refresh.
 async function scan(store, artDir, onProgress = () => {}, onChunk = () => {}) {
   fs.mkdirSync(artDir, { recursive: true });
@@ -67,18 +85,7 @@ async function scan(store, artDir, onProgress = () => {}, onChunk = () => {}) {
       const [id, file] = unique[next++];
       seen.add(id);
       try {
-        const st = await fsp.stat(file);
-        const old = store.state.tracks[id];
-        if (old && old.mtimeMs === st.mtimeMs && old.size === st.size) {
-          old.available = true;
-        } else {
-          const tags = await readTags(file, artDir);
-          store.state.tracks[id] = {
-            id, path: file, ...tags,
-            addedAt: old?.addedAt || now, mtimeMs: st.mtimeMs, size: st.size,
-            available: true, plays: old?.plays || 0,
-          };
-        }
+        await indexFile(store, artDir, file, now);
       } catch (err) {
         console.warn('Skipping', file, err.message);
       }
@@ -123,4 +130,4 @@ async function scanVideos(store) {
   return seen.size;
 }
 
-module.exports = { scan, scanVideos, trackId, EXTS, VIDEO_EXTS };
+module.exports = { scan, scanVideos, indexFile, trackId, EXTS, VIDEO_EXTS };

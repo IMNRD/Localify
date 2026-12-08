@@ -10,6 +10,11 @@ contextBridge.exposeInMainWorld('api', {
   getFolderGroups: (root) => inv('getFolderGroups', root),
   createPlaylistsFromFolders: (keys) => inv('createPlaylistsFromFolders', keys),
   importCsv: () => inv('importCsv'),
+  downloadMissing: () => inv('downloadMissing'),
+  getDownloads: () => inv('getDownloads'),
+  pauseDownloads: (on) => inv('pauseDownloads', on),
+  cancelDownloads: () => inv('cancelDownloads'),
+  retryDownload: (id) => inv('retryDownload', id),
   createPlaylist: (name) => inv('createPlaylist', name),
   updatePlaylist: (id, patch) => inv('updatePlaylist', id, patch),
   deletePlaylist: (id) => inv('deletePlaylist', id),
@@ -26,4 +31,5 @@ contextBridge.exposeInMainWorld('api', {
   onState: (cb) => on('state', cb),
   onScanProgress: (cb) => on('scan-progress', cb),
   onMediaKey: (cb) => on('media-key', cb),
+  onDownloads: (cb) => on('downloads', cb),
 });
